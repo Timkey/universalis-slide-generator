@@ -284,6 +284,48 @@ body {
     color: white;
 }
 
+/* Document List Items */
+.document-item {
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    background-color: #f8f9fa;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.document-item:hover {
+    background-color: #e9ecef;
+    border-color: var(--primary-color);
+    box-shadow: var(--shadow);
+    transform: translateY(-1px);
+}
+
+.doc-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.doc-item-name {
+    font-size: 1rem;
+    color: var(--text-color);
+}
+
+.doc-item-date {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.doc-item-meta {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    display: flex;
+    gap: 1rem;
+}
+
 /* Editor Area */
 .editor-area {
     display: flex;

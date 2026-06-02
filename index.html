@@ -124,6 +124,24 @@
         </div>
     </div>
 
+    <!-- Load Document Modal -->
+    <div id="load-modal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 700px;">
+            <div class="modal-header">
+                <h3>Load Document</h3>
+                <button class="modal-close-load">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="document-list" style="max-height: 400px; overflow-y: auto;">
+                    <!-- Documents will be listed here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="load-modal-cancel" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Quill JS -->
     <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
     
@@ -473,6 +491,8 @@
                 document.querySelector('.modal-close').addEventListener('click', () => hideModal());
                 document.getElementById('modal-cancel').addEventListener('click', () => hideModal());
                 document.getElementById('modal-save').addEventListener('click', () => saveSectionFromModal());
+                document.querySelector('.modal-close-load').addEventListener('click', () => hideLoadModal());
+                document.getElementById('load-modal-cancel').addEventListener('click', () => hideLoadModal());
 
                 document.querySelectorAll('.format-btn').forEach(btn => {
                     btn.addEventListener('click', (e) => {
@@ -652,25 +672,45 @@
             async function showLoadDialog() {
                 try {
                     const documents = await Storage.getAllDocuments();
+                    const docList = document.getElementById('document-list');
+                    
                     if (documents.length === 0) {
-                        alert('No saved documents');
-                        return;
+                        docList.innerHTML = '<p style="text-align: center; padding: 2rem; color: var(--text-muted);">No saved documents found</p>';
+                    } else {
+                        // Sort by modified date (newest first)
+                        documents.sort((a, b) => new Date(b.modified) - new Date(a.modified));
+                        
+                        docList.innerHTML = documents.map(doc => `
+                            <div class="document-item" data-doc-id="${doc.id}">
+                                <div class="doc-item-header">
+                                    <strong class="doc-item-name">${escapeHtml(doc.name)}</strong>
+                                    <span class="doc-item-date">${new Date(doc.modified).toLocaleString()}</span>
+                                </div>
+                                <div class="doc-item-meta">
+                                    <span>${doc.sections?.length || 0} section(s)</span>
+                                    ${doc.presentationDate ? `<span>Date: ${doc.presentationDate}</span>` : ''}
+                                </div>
+                            </div>
+                        `).join('');
+                        
+                        // Add click listeners
+                        document.querySelectorAll('.document-item').forEach(item => {
+                            item.addEventListener('click', async () => {
+                                const docId = item.dataset.docId;
+                                await loadDocument(docId);
+                                hideLoadModal();
+                            });
+                        });
                     }
-
-                    const list = documents.map((doc, i) => 
-                        `${i + 1}. ${doc.name} (${new Date(doc.modified).toLocaleString()})`
-                    ).join('\n');
-
-                    const choice = prompt(`Select document:\n\n${list}\n\nEnter number:`);
-                    if (choice) {
-                        const index = parseInt(choice) - 1;
-                        if (index >= 0 && index < documents.length) {
-                            await loadDocument(documents[index].id);
-                        }
-                    }
+                    
+                    document.getElementById('load-modal').style.display = 'flex';
                 } catch (error) {
                     alert('Load failed: ' + error.message);
                 }
+            }
+
+            function hideLoadModal() {
+                document.getElementById('load-modal').style.display = 'none';
             }
 
             async function loadDocument(id) {
