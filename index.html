@@ -21,6 +21,8 @@
             </div>
             <div class="header-right">
                 <input type="text" id="doc-name" placeholder="Untitled Presentation" />
+                <label for="presentation-date" style="font-size: 0.85rem; color: rgba(255,255,255,0.9);">Date:</label>
+                <input type="date" id="presentation-date" />
                 <button id="save-btn" class="btn btn-primary">Save</button>
                 <button id="load-btn" class="btn btn-secondary">Load</button>
             </div>
@@ -125,7 +127,601 @@
     <!-- Quill JS -->
     <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
     
-    <!-- App JavaScript Modules -->
-    <script type="module" src="js/app.js"></script>
+    <!-- Embedded App JavaScript (Single-file version - works with file:// and http://) -->
+    <script>
+        // ===========================================================================================
+        // STORAGE MODULE - IndexedDB wrapper
+        // ===========================================================================================
+        const Storage = (function() {
+            const DB_NAME = 'CrossFormatDB';
+            const DB_VERSION = 1;
+            const STORE_NAME = 'documents';
+            let db = null;
+
+            async function init() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open(DB_NAME, DB_VERSION);
+                    request.onerror = () => reject(new Error('Failed to open database'));
+                    request.onsuccess = (event) => {
+                        db = event.target.result;
+                        console.log('Database initialized successfully');
+                        resolve();
+                    };
+                    request.onupgradeneeded = (event) => {
+                        const database = event.target.result;
+                        if (!database.objectStoreNames.contains(STORE_NAME)) {
+                            const objectStore = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                            objectStore.createIndex('name', 'name', { unique: false });
+                            objectStore.createIndex('modified', 'modified', { unique: false });
+                            console.log('Object store created');
+                        }
+                    };
+                });
+            }
+
+            async function saveDocument(document) {
+                if (!db) throw new Error('Database not initialized');
+                const doc = {
+                    id: document.id || generateId(),
+                    name: document.name || 'Untitled Presentation',
+                    created: document.created || new Date().toISOString(),
+                    modified: new Date().toISOString(),
+                    sections: document.sections || [],
+                    defaultTemplate: document.defaultTemplate || 'title-content',
+                    slideTemplates: document.slideTemplates || {},
+                    settings: document.settings || {
+                        aspectRatio: '16:9',
+                        duplicateHeadings: true,
+                        continuationFormat: '(continued)',
+                        showContinuationMarkers: true
+                    }
+                };
+                return new Promise((resolve, reject) => {
+                    const transaction = db.transaction([STORE_NAME], 'readwrite');
+                    const objectStore = transaction.objectStore(STORE_NAME);
+                    const request = objectStore.put(doc);
+                    request.onsuccess = () => {
+                        console.log('Document saved:', doc.id);
+                        resolve(doc.id);
+                    };
+                    request.onerror = () => reject(new Error('Failed to save document'));
+                });
+            }
+
+            async function loadDocument(id) {
+                if (!db) throw new Error('Database not initialized');
+                return new Promise((resolve, reject) => {
+                    const transaction = db.transaction([STORE_NAME], 'readonly');
+                    const objectStore = transaction.objectStore(STORE_NAME);
+                    const request = objectStore.get(id);
+                    request.onsuccess = (event) => {
+                        const doc = event.target.result;
+                        if (doc) {
+                            console.log('Document loaded:', id);
+                            resolve(doc);
+                        } else {
+                            reject(new Error('Document not found'));
+                        }
+                    };
+                    request.onerror = () => reject(new Error('Failed to load document'));
+                });
+            }
+
+            async function getAllDocuments() {
+                if (!db) throw new Error('Database not initialized');
+                return new Promise((resolve, reject) => {
+                    const transaction = db.transaction([STORE_NAME], 'readonly');
+                    const objectStore = transaction.objectStore(STORE_NAME);
+                    const request = objectStore.getAll();
+                    request.onsuccess = (event) => {
+                        const docs = event.target.result || [];
+                        console.log(`Loaded ${docs.length} documents`);
+                        resolve(docs);
+                    };
+                    request.onerror = () => reject(new Error('Failed to load documents'));
+                });
+            }
+
+            function generateId() {
+                return 'doc_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            }
+
+            return { init, saveDocument, loadDocument, getAllDocuments };
+        })();
+
+        // ===========================================================================================
+        // SECTION MANAGER MODULE
+        // ===========================================================================================
+        const SectionManager = (function() {
+            let sections = [];
+            let currentSectionId = null;
+            const listeners = {
+                sectionAdded: [],
+                sectionUpdated: [],
+                sectionDeleted: [],
+                sectionSelected: []
+            };
+
+            function on(event, callback) {
+                if (listeners[event]) listeners[event].push(callback);
+            }
+
+            function emit(event, data) {
+                if (listeners[event]) listeners[event].forEach(cb => cb(data));
+            }
+
+            function addSection(sectionData) {
+                const section = {
+                    id: generateId(),
+                    title: sectionData.title || 'Untitled Section',
+                    description: sectionData.description || '',
+                    tags: sectionData.tags || [],
+                    order: sections.length,
+                    heading: sectionData.heading || sectionData.title || 'Untitled Section',
+                    content: sectionData.content || []
+                };
+                sections.push(section);
+                emit('sectionAdded', section);
+                console.log('Section added:', section.title);
+                return section;
+            }
+
+            function updateSection(id, updates) {
+                const index = sections.findIndex(s => s.id === id);
+                if (index === -1) throw new Error('Section not found');
+                sections[index] = { ...sections[index], ...updates, id: sections[index].id, order: sections[index].order };
+                emit('sectionUpdated', sections[index]);
+                return sections[index];
+            }
+
+            function deleteSection(id) {
+                const index = sections.findIndex(s => s.id === id);
+                if (index === -1) throw new Error('Section not found');
+                const deleted = sections.splice(index, 1)[0];
+                sections.forEach((section, idx) => { section.order = idx; });
+                if (currentSectionId === id) {
+                    currentSectionId = sections.length > 0 ? sections[0].id : null;
+                }
+                emit('sectionDeleted', deleted);
+            }
+
+            function getSection(id) {
+                return sections.find(s => s.id === id);
+            }
+
+            function getCurrentSection() {
+                return currentSectionId ? getSection(currentSectionId) : null;
+            }
+
+            function selectSection(id) {
+                if (!getSection(id)) throw new Error('Section not found');
+                currentSectionId = id;
+                emit('sectionSelected', getSection(id));
+            }
+
+            function getAllSections() {
+                return [...sections].sort((a, b) => a.order - b.order);
+            }
+
+            function updateSectionContent(id, content) {
+                const section = getSection(id);
+                if (!section) throw new Error('Section not found');
+                section.content = content;
+                emit('sectionUpdated', section);
+            }
+
+            function loadSections(sectionsData) {
+                sections = (sectionsData || []).map((section, idx) => ({
+                    id: section.id || generateId(),
+                    title: section.title || 'Untitled Section',
+                    description: section.description || '',
+                    tags: section.tags || [],
+                    order: section.order !== undefined ? section.order : idx,
+                    heading: section.heading || section.title || 'Untitled Section',
+                    content: section.content || []
+                }));
+                if (sections.length > 0 && !currentSectionId) {
+                    currentSectionId = sections[0].id;
+                }
+            }
+
+            function generateId() {
+                return 'section_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            }
+
+            return {
+                on, addSection, updateSection, deleteSection, getSection,
+                getCurrentSection, selectSection, getAllSections,
+                updateSectionContent, loadSections,
+                get currentSectionId() { return currentSectionId; }
+            };
+        })();
+
+        // ===========================================================================================
+        // EDITOR MANAGER MODULE
+        // ===========================================================================================
+        const EditorManager = (function() {
+            let quill = null;
+
+            function init(containerId) {
+                quill = new Quill(`#${containerId}`, {
+                    theme: 'snow',
+                    modules: {
+                        toolbar: [
+                            ['bold', 'italic', 'underline', 'strike'],
+                            [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+                            [{ 'indent': '-1' }, { 'indent': '+1' }],
+                            [{ 'align': [] }],
+                            ['clean']
+                        ]
+                    },
+                    placeholder: 'Start typing your content here...'
+                });
+                console.log('Editor initialized');
+                return quill;
+            }
+
+            function setContent(delta) {
+                if (!quill) return;
+                if (typeof delta === 'string') {
+                    quill.clipboard.dangerouslyPasteHTML(delta);
+                } else if (delta) {
+                    quill.setContents(delta);
+                }
+            }
+
+            function getContent() {
+                return quill ? quill.getContents() : null;
+            }
+
+            function clear() {
+                if (quill) quill.setText('');
+            }
+
+            function applyFormat(format) {
+                if (!quill) return;
+                const selection = quill.getSelection();
+                if (!selection) return;
+                switch (format) {
+                    case 'heading':
+                        quill.formatLine(selection.index, selection.length, { 'header': 2, 'bold': true });
+                        break;
+                    case 'body':
+                        quill.formatLine(selection.index, selection.length, { 'header': false, 'list': false });
+                        break;
+                    case 'bullets':
+                        quill.formatLine(selection.index, selection.length, { 'list': 'bullet' });
+                        break;
+                }
+            }
+
+            function setFontSize(size) {
+                if (!quill) return;
+                const selection = quill.getSelection();
+                const sizeStr = `${size}pt`;
+                if (!selection || selection.length === 0) {
+                    quill.format('size', sizeStr);
+                } else {
+                    quill.formatText(selection.index, selection.length, { 'size': sizeStr });
+                }
+            }
+
+            function setColor(color) {
+                if (!quill) return;
+                const selection = quill.getSelection();
+                if (!selection || selection.length === 0) {
+                    quill.format('color', color);
+                } else {
+                    quill.formatText(selection.index, selection.length, { 'color': color });
+                }
+            }
+
+            function focus() {
+                if (quill) quill.focus();
+            }
+
+            function onChange(callback) {
+                if (quill) quill.on('text-change', callback);
+            }
+
+            return { init, setContent, getContent, clear, applyFormat, setFontSize, setColor, focus, onChange };
+        })();
+
+        // ===========================================================================================
+        // MAIN APP
+        // ===========================================================================================
+        const CrossFormatApp = (function() {
+            let currentDocumentId = null;
+            let currentDocumentName = 'Untitled Presentation';
+            let currentPresentationDate = new Date().toISOString().split('T')[0];
+            let autoSaveInterval = null;
+
+            async function init() {
+                console.log('Initializing CrossFormat...');
+                try {
+                    await Storage.init();
+                    EditorManager.init('editor-container');
+                    document.getElementById('presentation-date').value = currentPresentationDate;
+                    setupEventListeners();
+                    setupSectionListeners();
+                    setupAutoSave();
+                    if (SectionManager.getAllSections().length === 0) {
+                        createInitialSection();
+                    }
+                    console.log('CrossFormat initialized successfully');
+                } catch (error) {
+                    console.error('Initialization error:', error);
+                    alert('Failed to initialize: ' + error.message);
+                }
+            }
+
+            function createInitialSection() {
+                const section = SectionManager.addSection({
+                    title: 'Introduction',
+                    description: 'Getting started section',
+                    heading: 'Introduction'
+                });
+                SectionManager.selectSection(section.id);
+                renderSections();
+            }
+
+            function setupEventListeners() {
+                document.getElementById('save-btn').addEventListener('click', () => saveDocument());
+                document.getElementById('load-btn').addEventListener('click', () => showLoadDialog());
+                document.getElementById('add-section-btn').addEventListener('click', () => showSectionModal());
+                document.getElementById('edit-section-btn').addEventListener('click', () => showSectionModal(true));
+                document.querySelector('.modal-close').addEventListener('click', () => hideModal());
+                document.getElementById('modal-cancel').addEventListener('click', () => hideModal());
+                document.getElementById('modal-save').addEventListener('click', () => saveSectionFromModal());
+
+                document.querySelectorAll('.format-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const format = e.target.dataset.format;
+                        EditorManager.applyFormat(format);
+                        updateFormatButtons(format);
+                    });
+                });
+
+                document.getElementById('font-size-selector').addEventListener('change', (e) => {
+                    EditorManager.setFontSize(parseInt(e.target.value));
+                });
+
+                document.getElementById('text-color-picker').addEventListener('change', (e) => {
+                    EditorManager.setColor(e.target.value);
+                });
+
+                document.getElementById('doc-name').addEventListener('change', (e) => {
+                    currentDocumentName = e.target.value || 'Untitled Presentation';
+                });
+
+                document.getElementById('presentation-date').addEventListener('change', (e) => {
+                    currentPresentationDate = e.target.value;
+                });
+
+                EditorManager.onChange(() => onEditorChange());
+            }
+
+            function setupSectionListeners() {
+                SectionManager.on('sectionAdded', () => renderSections());
+                SectionManager.on('sectionUpdated', () => renderSections());
+                SectionManager.on('sectionDeleted', () => renderSections());
+                SectionManager.on('sectionSelected', (section) => onSectionSelected(section));
+            }
+
+            function setupAutoSave() {
+                autoSaveInterval = setInterval(() => {
+                    if (currentDocumentId) saveDocument(true);
+                }, 30000);
+            }
+
+            function onEditorChange() {
+                const currentSection = SectionManager.getCurrentSection();
+                if (currentSection) {
+                    SectionManager.updateSectionContent(currentSection.id, EditorManager.getContent());
+                }
+                updateSlidePreview();
+            }
+
+            function onSectionSelected(section) {
+                EditorManager.setContent(section.content || '');
+                document.getElementById('current-section-title').textContent = section.title;
+                document.getElementById('edit-section-btn').style.display = 'inline-block';
+                renderSections();
+                updateSlidePreview();
+                EditorManager.focus();
+            }
+
+            function updateFormatButtons(format) {
+                document.querySelectorAll('.format-btn').forEach(btn => btn.classList.remove('active'));
+                document.querySelector(`[data-format="${format}"]`)?.classList.add('active');
+            }
+
+            function renderSections() {
+                const sectionList = document.getElementById('section-list');
+                const sections = SectionManager.getAllSections();
+
+                if (sections.length === 0) {
+                    sectionList.innerHTML = '<p style="padding: 1rem; color: var(--text-muted); text-align: center;">No sections yet</p>';
+                    return;
+                }
+
+                sectionList.innerHTML = sections.map(section => `
+                    <div class="section-item ${section.id === SectionManager.currentSectionId ? 'active' : ''}" 
+                         data-section-id="${section.id}">
+                        <div class="section-item-header">
+                            <span class="section-item-title">${escapeHtml(section.title)}</span>
+                            <div class="section-item-actions">
+                                <button onclick="window.appDeleteSection('${section.id}')" title="Delete">×</button>
+                            </div>
+                        </div>
+                        ${section.description ? `<div class="section-item-description">${escapeHtml(section.description)}</div>` : ''}
+                        ${section.tags?.length > 0 ? `
+                            <div class="section-item-tags">
+                                ${section.tags.map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                `).join('');
+
+                document.querySelectorAll('.section-item').forEach(item => {
+                    item.addEventListener('click', (e) => {
+                        if (!e.target.closest('.section-item-actions')) {
+                            SectionManager.selectSection(item.dataset.sectionId);
+                        }
+                    });
+                });
+            }
+
+            function showSectionModal(isEdit = false) {
+                const modal = document.getElementById('section-modal');
+                const section = isEdit ? SectionManager.getCurrentSection() : null;
+                
+                document.getElementById('modal-title').textContent = isEdit ? 'Edit Section' : 'Add Section';
+                document.getElementById('section-title').value = section?.title || '';
+                document.getElementById('section-heading').value = section?.heading || '';
+                document.getElementById('section-description').value = section?.description || '';
+                document.getElementById('section-tags').value = section?.tags?.join(', ') || '';
+                
+                modal.style.display = 'flex';
+            }
+
+            function hideModal() {
+                document.getElementById('section-modal').style.display = 'none';
+            }
+
+            function saveSectionFromModal() {
+                const title = document.getElementById('section-title').value.trim();
+                if (!title) {
+                    alert('Section title is required');
+                    return;
+                }
+
+                const sectionData = {
+                    title,
+                    heading: document.getElementById('section-heading').value.trim() || title,
+                    description: document.getElementById('section-description').value.trim(),
+                    tags: document.getElementById('section-tags').value.split(',').map(t => t.trim()).filter(t => t)
+                };
+
+                if (document.getElementById('modal-title').textContent === 'Edit Section') {
+                    const currentSection = SectionManager.getCurrentSection();
+                    if (currentSection) SectionManager.updateSection(currentSection.id, sectionData);
+                } else {
+                    const section = SectionManager.addSection(sectionData);
+                    SectionManager.selectSection(section.id);
+                }
+
+                hideModal();
+            }
+
+            function deleteSection(sectionId) {
+                if (!confirm('Delete this section?')) return;
+                SectionManager.deleteSection(sectionId);
+                const sections = SectionManager.getAllSections();
+                if (sections.length > 0) {
+                    SectionManager.selectSection(sections[0].id);
+                } else {
+                    EditorManager.clear();
+                    document.getElementById('current-section-title').textContent = 'No section selected';
+                    document.getElementById('edit-section-btn').style.display = 'none';
+                }
+            }
+
+            async function saveDocument(silent = false) {
+                try {
+                    const currentSection = SectionManager.getCurrentSection();
+                    if (currentSection) {
+                        SectionManager.updateSectionContent(currentSection.id, EditorManager.getContent());
+                    }
+
+                    const doc = {
+                        id: currentDocumentId,
+                        name: currentDocumentName,
+                        presentationDate: currentPresentationDate,
+                        sections: SectionManager.getAllSections()
+                    };
+
+                    currentDocumentId = await Storage.saveDocument(doc);
+                    if (!silent) alert('Saved successfully!');
+                } catch (error) {
+                    console.error('Save error:', error);
+                    if (!silent) alert('Save failed: ' + error.message);
+                }
+            }
+
+            async function showLoadDialog() {
+                try {
+                    const documents = await Storage.getAllDocuments();
+                    if (documents.length === 0) {
+                        alert('No saved documents');
+                        return;
+                    }
+
+                    const list = documents.map((doc, i) => 
+                        `${i + 1}. ${doc.name} (${new Date(doc.modified).toLocaleString()})`
+                    ).join('\n');
+
+                    const choice = prompt(`Select document:\n\n${list}\n\nEnter number:`);
+                    if (choice) {
+                        const index = parseInt(choice) - 1;
+                        if (index >= 0 && index < documents.length) {
+                            await loadDocument(documents[index].id);
+                        }
+                    }
+                } catch (error) {
+                    alert('Load failed: ' + error.message);
+                }
+            }
+
+            async function loadDocument(id) {
+                try {
+                    const doc = await Storage.loadDocument(id);
+                    currentDocumentId = doc.id;
+                    currentDocumentName = doc.name;
+                    currentPresentationDate = doc.presentationDate || new Date().toISOString().split('T')[0];
+                    document.getElementById('doc-name').value = doc.name;
+                    document.getElementById('presentation-date').value = currentPresentationDate;
+
+                    SectionManager.loadSections(doc.sections || []);
+                    const sections = SectionManager.getAllSections();
+                    if (sections.length > 0) {
+                        SectionManager.selectSection(sections[0].id);
+                    }
+
+                    renderSections();
+                    alert('Loaded successfully!');
+                } catch (error) {
+                    alert('Load failed: ' + error.message);
+                }
+            }
+
+            function updateSlidePreview() {
+                const sections = SectionManager.getAllSections();
+                document.getElementById('slide-count').textContent = `${sections.length} section${sections.length !== 1 ? 's' : ''}`;
+                document.getElementById('slide-preview').innerHTML = `
+                    <div class="preview-placeholder">
+                        <p><strong>${sections.length}</strong> section${sections.length !== 1 ? 's' : ''}</p>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">
+                            Slide preview coming in Phase 2
+                        </p>
+                    </div>
+                `;
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            // Expose delete function globally
+            window.appDeleteSection = deleteSection;
+
+            return { init };
+        })();
+
+        // Initialize on DOM ready
+        document.addEventListener('DOMContentLoaded', () => CrossFormatApp.init());
+    </script>
 </body>
 </html>

@@ -55,3 +55,7 @@ test-results/
 # Production builds
 *.zip
 *.tar.gz
+
+# Backup files
+*-modular.html
+*.backup
