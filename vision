@@ -1,0 +1,9 @@
+I would like a webapp that does not need a backend.
+The browser IndexDb will act as its local storage
+The app needs a Document editor window, similar to quill although not necessarily quill.
+The editor should allow for the odentification of the heading, the content.
+I should be able to alter colouts and font of different parts of the text. 
+Once this is done, I should be able to select template format similor to powerpoint format, so that I can generate mock segments That I'd need to copy over to a powerpoint. 
+If possible let it be possible to copy the resulting slides in a form they'd be recognized on a powerpoint presentation and transfter page template and colors to a powerpoint presentation.
+Not The idea is that I want to dump text define heading and body among other bits. 
+The crucial automated part is where that formated text should be broken into slide transferable bits of course duplicating the heading over to the next section.
