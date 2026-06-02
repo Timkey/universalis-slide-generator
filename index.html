@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrossFormat - Slide Content Editor</title>
+    
+    <!-- Quill Editor CSS -->
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    
+    <!-- App CSS -->
+    <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <h1>CrossFormat</h1>
+                <span class="header-subtitle">Slide Content Editor</span>
+            </div>
+            <div class="header-right">
+                <input type="text" id="doc-name" placeholder="Untitled Presentation" />
+                <button id="save-btn" class="btn btn-primary">Save</button>
+                <button id="load-btn" class="btn btn-secondary">Load</button>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <div class="main-content">
+            <!-- Left Sidebar: Section Navigator -->
+            <aside class="sidebar-left">
+                <div class="sidebar-header">
+                    <h2>Sections</h2>
+                    <button id="add-section-btn" class="btn btn-small" title="Add Section">+ Add</button>
+                </div>
+                <div id="section-list" class="section-list">
+                    <!-- Sections will be dynamically added here -->
+                </div>
+            </aside>
+
+            <!-- Center: Editor Area -->
+            <main class="editor-area">
+                <div class="editor-header">
+                    <div class="current-section-info">
+                        <span id="current-section-title">No section selected</span>
+                        <button id="edit-section-btn" class="btn btn-small" style="display: none;">Edit Section</button>
+                    </div>
+                    <div class="editor-toolbar">
+                        <label>Format:</label>
+                        <button class="format-btn" data-format="heading">Heading</button>
+                        <button class="format-btn" data-format="body">Body</button>
+                        <button class="format-btn" data-format="bullets">Bullets</button>
+                        <span class="separator">|</span>
+                        <label>Font Size:</label>
+                        <select id="font-size-selector">
+                            <option value="14">14pt</option>
+                            <option value="16">16pt</option>
+                            <option value="18">18pt</option>
+                            <option value="20">20pt</option>
+                            <option value="24" selected>24pt</option>
+                            <option value="28">28pt</option>
+                            <option value="32">32pt</option>
+                            <option value="36">36pt</option>
+                            <option value="44">44pt</option>
+                        </select>
+                        <span class="separator">|</span>
+                        <label>Color:</label>
+                        <input type="color" id="text-color-picker" value="#000000" />
+                    </div>
+                </div>
+
+                <!-- Quill Editor -->
+                <div id="editor-container"></div>
+            </main>
+
+            <!-- Right Sidebar: Slide Preview -->
+            <aside class="sidebar-right">
+                <div class="sidebar-header">
+                    <h2>Slide Preview</h2>
+                    <span id="slide-count" class="badge">0 slides</span>
+                </div>
+                <div id="slide-preview" class="slide-preview">
+                    <div class="preview-placeholder">
+                        <p>Add content to see slide preview</p>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Section Modal -->
+    <div id="section-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Add Section</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="section-title">Section Title *</label>
+                    <input type="text" id="section-title" placeholder="e.g., Introduction" required />
+                </div>
+                <div class="form-group">
+                    <label for="section-heading">Heading Text</label>
+                    <input type="text" id="section-heading" placeholder="e.g., Product Introduction (optional)" />
+                    <small>This will appear as the slide title. Leave empty to use section title.</small>
+                </div>
+                <div class="form-group">
+                    <label for="section-description">Description</label>
+                    <textarea id="section-description" placeholder="Brief description of this section" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="section-tags">Tags (comma-separated)</label>
+                    <input type="text" id="section-tags" placeholder="e.g., intro, reusable, product" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="modal-cancel" class="btn btn-secondary">Cancel</button>
+                <button id="modal-save" class="btn btn-primary">Save Section</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quill JS -->
+    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+    
+    <!-- App JavaScript Modules -->
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
