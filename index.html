@@ -193,6 +193,7 @@
                 </div>
             </div>
             <div class="modal-footer">
+                <button id="new-doc-btn" class="btn btn-primary">New Document</button>
                 <button id="load-modal-cancel" class="btn btn-secondary">Cancel</button>
             </div>
         </div>
@@ -871,10 +872,27 @@
                 return 'section_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
             }
 
+            function moveSection(id, direction) {
+                const sortedSections = getAllSections();
+                const currentIndex = sortedSections.findIndex(s => s.id === id);
+                if (currentIndex === -1) throw new Error('Section not found');
+
+                const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+                if (targetIndex < 0 || targetIndex >= sortedSections.length) return; // Already at boundary
+
+                // Swap order values
+                const temp = sortedSections[currentIndex].order;
+                sortedSections[currentIndex].order = sortedSections[targetIndex].order;
+                sortedSections[targetIndex].order = temp;
+
+                emit('sectionUpdated', sortedSections[currentIndex]);
+                emit('sectionUpdated', sortedSections[targetIndex]);
+            }
+
             return {
                 on, addSection, updateSection, deleteSection, getSection,
                 getCurrentSection, selectSection, getAllSections,
-                updateSectionContent, loadSections,
+                updateSectionContent, loadSections, moveSection,
                 get currentSectionId() { return currentSectionId; }
             };
         })();
@@ -1004,9 +1022,27 @@
                     setupEventListeners();
                     setupSectionListeners();
                     setupAutoSave();
-                    if (SectionManager.getAllSections().length === 0) {
-                        createInitialSection();
+                    
+                    // Try to auto-load last active document
+                    const lastActiveId = localStorage.getItem('lastActiveDocumentId');
+                    if (lastActiveId) {
+                        try {
+                            await loadDocument(lastActiveId);
+                            console.log('Auto-loaded last active document:', lastActiveId);
+                        } catch (error) {
+                            console.error('Failed to auto-load last document:', error);
+                            // If auto-load fails, create initial section
+                            if (SectionManager.getAllSections().length === 0) {
+                                createInitialSection();
+                            }
+                        }
+                    } else {
+                        // No last active document, create initial section
+                        if (SectionManager.getAllSections().length === 0) {
+                            createInitialSection();
+                        }
                     }
+                    
                     // Initial slide preview update
                     updateSlidePreview();
                     console.log('CrossFormat initialized successfully');
@@ -1029,6 +1065,7 @@
             function setupEventListeners() {
                 document.getElementById('save-btn').addEventListener('click', () => saveDocument());
                 document.getElementById('load-btn').addEventListener('click', () => showLoadDialog());
+                document.getElementById('new-doc-btn').addEventListener('click', () => createNewDocument());
                 document.getElementById('add-section-btn').addEventListener('click', () => showSectionModal());
                 document.getElementById('edit-section-btn').addEventListener('click', () => showSectionModal(true));
                 document.querySelector('.modal-close').addEventListener('click', () => hideModal());
@@ -1153,10 +1190,24 @@
                     return;
                 }
 
-                sectionList.innerHTML = sections.map(section => `
+                sectionList.innerHTML = sections.map((section, index) => `
                     <div class="section-item ${section.id === SectionManager.currentSectionId ? 'active' : ''}" 
                          data-section-id="${section.id}">
                         <div class="section-item-header">
+                            <div class="section-reorder-controls">
+                                <button class="reorder-btn" onclick="window.appMoveSectionUp('${section.id}')" 
+                                        ${index === 0 ? 'disabled' : ''} title="Move up">
+                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                                        <path d="M6 3L2 7h8L6 3z"/>
+                                    </svg>
+                                </button>
+                                <button class="reorder-btn" onclick="window.appMoveSectionDown('${section.id}')" 
+                                        ${index === sections.length - 1 ? 'disabled' : ''} title="Move down">
+                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                                        <path d="M6 9L2 5h8L6 9z"/>
+                                    </svg>
+                                </button>
+                            </div>
                             <span class="section-item-title">${escapeHtml(section.title)}</span>
                             <div class="section-item-actions">
                                 <button onclick="window.appDeleteSection('${section.id}')" title="Delete">×</button>
@@ -1250,7 +1301,12 @@
                     };
 
                     currentDocumentId = await Storage.saveDocument(doc);
+                    
+                    // Track last active document
+                    localStorage.setItem('lastActiveDocumentId', currentDocumentId);
+                    
                     if (!silent) alert('Saved successfully!');
+                    console.log('Document saved:', currentDocumentId);
                 } catch (error) {
                     console.error('Save error:', error);
                     if (!silent) alert('Save failed: ' + error.message);
@@ -1316,11 +1372,37 @@
                         SectionManager.selectSection(sections[0].id);
                     }
 
+                    // Track last active document
+                    localStorage.setItem('lastActiveDocumentId', doc.id);
+
                     renderSections();
-                    alert('Loaded successfully!');
+                    console.log('Document loaded:', doc.id);
                 } catch (error) {
+                    console.error('Load error:', error);
                     alert('Load failed: ' + error.message);
                 }
+            }
+
+            function createNewDocument() {
+                // Clear current document state
+                currentDocumentId = null;
+                currentDocumentName = 'Untitled Presentation';
+                currentPresentationDate = new Date().toISOString().split('T')[0];
+                
+                // Reset UI
+                document.getElementById('doc-name').value = currentDocumentName;
+                document.getElementById('presentation-date').value = currentPresentationDate;
+                
+                // Clear sections and create initial section
+                SectionManager.loadSections([]);
+                EditorManager.clear();
+                createInitialSection();
+                
+                // Remove last active document tracking (so it doesn't auto-load on refresh)
+                localStorage.removeItem('lastActiveDocumentId');
+                
+                hideLoadModal();
+                console.log('New document created');
             }
 
             function updateSlidePreview() {
@@ -1487,8 +1569,22 @@
                 return div.innerHTML;
             }
 
-            // Expose delete function globally
+            function moveSectionUp(sectionId) {
+                SectionManager.moveSection(sectionId, 'up');
+                renderSections();
+                saveDocument();
+            }
+
+            function moveSectionDown(sectionId) {
+                SectionManager.moveSection(sectionId, 'down');
+                renderSections();
+                saveDocument();
+            }
+
+            // Expose functions globally
             window.appDeleteSection = deleteSection;
+            window.appMoveSectionUp = moveSectionUp;
+            window.appMoveSectionDown = moveSectionDown;
 
             return { init, openSlidePreviewModal };
         })();
