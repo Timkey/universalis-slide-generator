@@ -82,12 +82,68 @@
                     <h2>Slide Preview</h2>
                     <span id="slide-count" class="badge">0 slides</span>
                 </div>
-                <div id="slide-preview" class="slide-preview">
-                    <div class="preview-placeholder">
-                        <p>Add content to see slide preview</p>
+                <div class="slide-preview">
+                    <div class="preview-placeholder" id="preview-summary">
+                        <p>Add content to see slides</p>
                     </div>
                 </div>
             </aside>
+        </div>
+    </div>
+
+    <!-- Slide Preview Modal -->
+    <div id="slide-preview-modal" class="modal" style="display: none;">
+        <div class="modal-content slide-modal-content">
+            <div class="modal-header">
+                <h3>Slide Preview</h3>
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <span id="slide-nav-info" class="badge">Slide 1 of 1</span>
+                    <button class="modal-close-preview">&times;</button>
+                </div>
+            </div>
+            
+            <!-- Calibration Controls -->
+            <div style="background: #f8f9fa; padding: 1rem; border-bottom: 1px solid var(--border-color);">
+                <div style="display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem;">
+                            Font Scale: <span id="scale-value" style="color: var(--primary-color);">0.95x</span>
+                        </label>
+                        <input type="range" id="font-scale-slider" min="0.3" max="1.5" step="0.05" value="0.95" 
+                               style="width: 100%; cursor: pointer;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+                            <span>0.3x</span>
+                            <span>0.9x</span>
+                            <span>1.5x</span>
+                        </div>
+                    </div>
+                    <div style="flex: 1; min-width: 300px;">
+                        <div id="calibration-debug" style="font-size: 0.85rem; font-family: monospace; background: white; padding: 0.75rem; border-radius: 4px; border: 1px solid var(--border-color);">
+                            <div><strong>Debug Info:</strong></div>
+                            <div id="debug-original-size">Original: --</div>
+                            <div id="debug-scaled-size">Scaled: --</div>
+                            <div id="debug-calc-height">Calc Height: --</div>
+                            <div id="debug-line-count">Lines: --</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-body slide-modal-body">
+                <button id="prev-slide-btn" class="slide-nav-btn slide-nav-prev" title="Previous slide (←)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+                <div id="slide-carousel" class="slide-carousel">
+                    <!-- Slides will be rendered here -->
+                </div>
+                <button id="next-slide-btn" class="slide-nav-btn slide-nav-next" title="Next slide (→)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -147,6 +203,474 @@
     
     <!-- Embedded App JavaScript (Single-file version - works with file:// and http://) -->
     <script>
+        // ===========================================================================================
+        // TEMPLATE LIBRARY - Slide template definitions
+        // ===========================================================================================
+        const TEMPLATE_LIBRARY = {
+            'title-content': {
+                id: 'title-content',
+                name: 'Title + Content',
+                slideWidth: 1920,
+                slideHeight: 1080,
+                aspectRatio: '16:9',
+                zones: {
+                    title: {
+                        x: 100, y: 50,
+                        width: 1720, height: 120,
+                        fontSize: 36,
+                        fontFamily: 'Calibri, Arial, sans-serif',
+                        color: '#000000',
+                        alignment: 'left',
+                        bold: true
+                    },
+                    content: {
+                        x: 100, y: 200,
+                        width: 847, height: 387,
+                        fontSize: 32,
+                        fontFamily: 'Calibri, Arial, sans-serif',
+                        color: '#333333',
+                        lineHeight: 1.5
+                    }
+                },
+                background: '#FFFFFF'
+            },
+            'two-column': {
+                id: 'two-column',
+                name: 'Two Columns',
+                slideWidth: 1920,
+                slideHeight: 1080,
+                aspectRatio: '16:9',
+                zones: {
+                    title: {
+                        x: 100, y: 50,
+                        width: 1720, height: 100,
+                        fontSize: 36,
+                        fontFamily: 'Calibri, Arial, sans-serif',
+                        color: '#000000',
+                        alignment: 'left',
+                        bold: true
+                    },
+                    leftColumn: {
+                        x: 100, y: 180,
+                        width: 820, height: 820,
+                        fontSize: 32,
+                        fontFamily: 'Calibri, Arial, sans-serif',
+                        color: '#333333',
+                        lineHeight: 1.4
+                    },
+                    rightColumn: {
+                        x: 1000, y: 180,
+                        width: 820, height: 820,
+                        fontSize: 32,
+                        fontFamily: 'Calibri, Arial, sans-serif',
+                        color: '#333333',
+                        lineHeight: 1.4
+                    }
+                },
+                background: '#FFFFFF'
+            },
+            'section-header': {
+                id: 'section-header',
+                name: 'Section Header',
+                slideWidth: 1920,
+                slideHeight: 1080,
+                aspectRatio: '16:9',
+                zones: {
+                    title: {
+                        x: 100, y: 400,
+                        width: 1720, height: 280,
+                        fontSize: 60,
+                        fontFamily: 'Calibri, Arial, sans-serif',
+                        color: '#FFFFFF',
+                        alignment: 'center',
+                        bold: true
+                    }
+                },
+                background: '#4472C4'
+            }
+        };
+
+        // ===========================================================================================
+        // TEXT MEASUREMENT - Canvas-based text measurement for slide calculations
+        // ===========================================================================================
+        const TextMeasurement = (function() {
+            let canvas = null;
+            let ctx = null;
+
+            function init() {
+                canvas = document.createElement('canvas');
+                ctx = canvas.getContext('2d');
+            }
+
+            function measureText(text, fontSize, fontFamily, maxWidth, lineHeight = 1.5, scaleFactor = 1.0) {
+                if (!ctx) init();
+
+                const scaledFontSize = fontSize * scaleFactor;
+                ctx.font = `${scaledFontSize}px ${fontFamily}`;
+                const metrics = ctx.measureText(text);
+                
+                // Calculate how many lines the text will take
+                const words = text.split(' ');
+                const lines = [];
+                let currentLine = '';
+
+                for (const word of words) {
+                    const testLine = currentLine ? `${currentLine} ${word}` : word;
+                    const testWidth = ctx.measureText(testLine).width;
+
+                    if (testWidth > maxWidth && currentLine) {
+                        lines.push(currentLine);
+                        currentLine = word;
+                    } else {
+                        currentLine = testLine;
+                    }
+                }
+                if (currentLine) lines.push(currentLine);
+
+                const lineHeightPx = scaledFontSize * lineHeight;
+                const totalHeight = lines.length * lineHeightPx;
+
+                return {
+                    width: metrics.width,
+                    height: totalHeight,
+                    lines: lines,
+                    lineCount: lines.length,
+                    lineHeight: lineHeightPx
+                };
+            }
+
+            function measureBlock(block, zone, scaleFactor = 1.0) {
+                const text = block.text || '';
+                const fontSize = block.fontSize || zone.fontSize;
+                const fontFamily = block.fontFamily || zone.fontFamily;
+                const lineHeight = zone.lineHeight || 1.5;
+
+                return measureText(text, fontSize, fontFamily, zone.width, lineHeight, scaleFactor);
+            }
+
+            // Split a large block into smaller chunks that fit within maxHeight
+            function splitBlockToFit(block, zone, maxHeight, scaleFactor = 1.0) {
+                const fontSize = block.fontSize || zone.fontSize;
+                const fontFamily = block.fontFamily || zone.fontFamily;
+                const lineHeight = zone.lineHeight || 1.5;
+                
+                // Split by sentences first
+                const sentences = block.text.match(/[^.!?]+[.!?]+/g) || [block.text];
+                const chunks = [];
+                let currentChunk = '';
+                
+                for (const sentence of sentences) {
+                    const testText = currentChunk ? currentChunk + ' ' + sentence : sentence;
+                    const measurement = measureText(testText.trim(), fontSize, fontFamily, zone.width, lineHeight, scaleFactor);
+                    
+                    if (measurement.height > maxHeight && currentChunk) {
+                        // Current chunk is full, save it
+                        chunks.push({
+                            ...block,
+                            text: currentChunk.trim()
+                        });
+                        currentChunk = sentence;
+                    } else {
+                        currentChunk = testText;
+                    }
+                }
+                
+                if (currentChunk.trim()) {
+                    chunks.push({
+                        ...block,
+                        text: currentChunk.trim()
+                    });
+                }
+                
+                return chunks;
+            }
+
+            return { measureText, measureBlock, splitBlockToFit };
+        })();
+
+        // ===========================================================================================
+        // SLIDE CALCULATOR - Dynamic slide breaking with section awareness
+        // ===========================================================================================
+        const SlideCalculator = (function() {
+            
+            function calculateSlides(sections, templateId = 'title-content', settings = {}) {
+                const template = TEMPLATE_LIBRARY[templateId];
+                if (!template) {
+                    console.error('Template not found:', templateId);
+                    return [];
+                }
+
+                // Always calculate with actual font sizes (no scaling)
+                const scaleFactor = 1.0;
+                console.log(`[SLIDE CALC] Calculating slide breaks with actual font sizes (no scaling)`);
+
+                const allSlides = [];
+                const contentZone = template.zones.content;
+                const titleZone = template.zones.title;
+                
+                if (!contentZone) {
+                    console.error('Template missing content zone');
+                    return [];
+                }
+
+                // Process each section separately
+                sections.forEach((section, sectionIndex) => {
+                    const sectionSlides = [];
+                    let currentSlideContent = [];
+                    let currentHeight = 0;
+                    const maxHeight = contentZone.height * 0.85; // Use 85% to ensure content fits with proper spacing
+                    const actualMaxHeight = contentZone.height; // Keep actual for percentage calculation
+
+                    // Parse section content blocks
+                    const blocks = parseContentBlocks(section.content);
+                    console.log(`Section "${section.title}": ${blocks.length} blocks, maxHeight: ${maxHeight}px (85% of ${actualMaxHeight}px)`);
+
+                    blocks.forEach((block, blockIndex) => {
+                        const measurement = TextMeasurement.measureBlock(block, contentZone, scaleFactor);
+                        
+                        // Add margin to height (matching renderContentBlock logic: fontSize * 0.2)
+                        const blockFontSize = (block.fontSize || contentZone.fontSize) * scaleFactor;
+                        const marginHeight = blockFontSize * 0.2;
+                        const totalBlockHeight = measurement.height + marginHeight;
+                        
+                        console.log(`  Block ${blockIndex}: "${block.text.substring(0, 30)}..." - ${block.fontSize}px font (scaled: ${(block.fontSize * scaleFactor).toFixed(1)}px), ${measurement.height}px text + ${marginHeight.toFixed(1)}px margin = ${totalBlockHeight.toFixed(1)}px total (${measurement.lineCount} lines)`);
+                        
+                        // Check if this single block is too large for one slide
+                        if (totalBlockHeight > maxHeight) {
+                            console.log(`  -> Block too large (${totalBlockHeight.toFixed(1)}px > ${maxHeight}px), splitting...`);
+                            const splitBlocks = TextMeasurement.splitBlockToFit(block, contentZone, maxHeight * 0.9, scaleFactor);
+                            console.log(`  -> Split into ${splitBlocks.length} sub-blocks`);
+                            
+                            // Process each split block
+                            splitBlocks.forEach((splitBlock, splitIndex) => {
+                                const splitMeasurement = TextMeasurement.measureBlock(splitBlock, contentZone, scaleFactor);
+                                const splitBlockHeight = splitMeasurement.height + marginHeight;
+                                
+                                if (currentHeight + splitBlockHeight > maxHeight && currentSlideContent.length > 0) {
+                                    // Create slide with current content
+                                    console.log(`  -> Creating slide (height: ${currentHeight.toFixed(1)}px / ${maxHeight}px safe limit)`);
+                                    sectionSlides.push({
+                                        content: [...currentSlideContent],
+                                        height: currentHeight,
+                                        actualMaxHeight: actualMaxHeight
+                                    });
+                                    currentSlideContent = [splitBlock];
+                                    currentHeight = splitBlockHeight;
+                                } else {
+                                    currentSlideContent.push(splitBlock);
+                                    currentHeight += splitBlockHeight;
+                                }
+                            });
+                        } else {
+                            // Check if adding this block would exceed slide height
+                            if (currentHeight + totalBlockHeight > maxHeight && currentSlideContent.length > 0) {
+                                // Create slide with current content
+                                console.log(`  -> Creating slide (height: ${currentHeight.toFixed(1)}px / ${maxHeight}px safe limit)`);
+                                sectionSlides.push({
+                                    content: [...currentSlideContent],
+                                    height: currentHeight,
+                                    actualMaxHeight: actualMaxHeight
+                                });
+                                
+                                // Start new slide
+                                currentSlideContent = [block];
+                                currentHeight = totalBlockHeight;
+                            } else {
+                                // Add to current slide
+                                currentSlideContent.push(block);
+                                currentHeight += totalBlockHeight;
+                            }
+                        }
+                    });
+
+                    // Add last slide if there's content
+                    if (currentSlideContent.length > 0) {
+                        sectionSlides.push({
+                            content: currentSlideContent,
+                            height: currentHeight,
+                            actualMaxHeight: actualMaxHeight
+                        });
+                    }
+                    
+                    console.log(`Section "${section.title}" -> ${sectionSlides.length} slide(s)`);
+
+                    // Convert to full slide objects with continuation markers
+                    sectionSlides.forEach((slideData, slideIndexInSection) => {
+                        const isMultipart = sectionSlides.length > 1;
+                        const partNumber = slideIndexInSection + 1;
+                        const totalParts = sectionSlides.length;
+
+                        let titleText = section.heading || section.title;
+                        let titleSuffix = '';
+
+                        if (isMultipart && slideIndexInSection > 0) {
+                            const format = settings.continuationFormat || '(continued)';
+                            if (format === '(X of Y)') {
+                                titleSuffix = ` (${partNumber} of ${totalParts})`;
+                            } else if (format === '(continued)') {
+                                titleSuffix = ' (continued)';
+                            }
+                        }
+
+                        const slide = {
+                            slideNumber: allSlides.length,
+                            templateId: templateId,
+                            template: template,
+                            
+                            // Section information
+                            sectionId: section.id,
+                            sectionTitle: section.title,
+                            sectionIndex: sectionIndex,
+                            
+                            // Title
+                            title: {
+                                text: titleText,
+                                suffix: titleSuffix,
+                                fullText: titleText + titleSuffix,
+                                fontSize: titleZone.fontSize,
+                                color: titleZone.color,
+                                fontFamily: titleZone.fontFamily,
+                                bold: titleZone.bold
+                            },
+                            
+                            // Content blocks
+                            content: slideData.content,
+                            
+                            // Continuation tracking
+                            continuationMarker: {
+                                isMultipart: isMultipart,
+                                partNumber: partNumber,
+                                totalParts: totalParts,
+                                hasPrevious: slideIndexInSection > 0,
+                                hasNext: slideIndexInSection < sectionSlides.length - 1
+                            },
+                            
+                            // Metadata
+                            overflow: false,
+                            estimatedHeight: slideData.height,
+                            maxHeight: slideData.actualMaxHeight || maxHeight
+                        };
+
+                        allSlides.push(slide);
+                    });
+                });
+
+                // Update slide numbers
+                allSlides.forEach((slide, index) => {
+                    slide.slideNumber = index + 1;
+                });
+
+                return allSlides;
+            }
+
+            function parseContentBlocks(content) {
+                // If content is a Quill Delta object
+                if (content && content.ops) {
+                    const blocks = [];
+                    let currentLine = [];
+                    let currentLineType = null;
+
+                    content.ops.forEach((op, opIndex) => {
+                        if (typeof op.insert === 'string') {
+                            const attrs = op.attributes || {};
+                            console.log('Op attributes:', attrs); // Debug log
+                            
+                            const type = attrs.header ? 'heading' : (attrs.list ? 'bullet' : 'body');
+                            
+                            // Extract font size - check multiple possible attribute names
+                            let fontSize = 32; // default body text size
+                            if (attrs.size) {
+                                const sizeStr = String(attrs.size);
+                                fontSize = parseInt(sizeStr.replace('px', '').replace('pt', ''));
+                            } else if (type === 'heading') {
+                                fontSize = 36; // heading size
+                            }
+                            
+                            const textSegment = {
+                                text: op.insert,
+                                fontSize: fontSize,
+                                fontFamily: attrs.font || 'Calibri',
+                                color: attrs.color || '#333333',
+                                bold: attrs.bold || type === 'heading',
+                                italic: attrs.italic || false,
+                                type: type
+                            };
+                            
+                            // Split by newlines to handle multi-line inserts
+                            const lines = op.insert.split('\n');
+                            
+                            lines.forEach((lineText, lineIndex) => {
+                                if (lineIndex > 0 && currentLine.length > 0) {
+                                    // Previous line is complete, save it
+                                    const combinedText = currentLine.map(seg => seg.text).join('');
+                                    if (combinedText.trim()) {
+                                        // Use attributes from first segment for the whole line
+                                        const firstSeg = currentLine[0];
+                                        blocks.push({
+                                            type: firstSeg.type,
+                                            text: combinedText.trim(),
+                                            fontSize: firstSeg.fontSize,
+                                            fontFamily: firstSeg.fontFamily,
+                                            color: firstSeg.color,
+                                            bold: firstSeg.bold,
+                                            italic: firstSeg.italic
+                                        });
+                                        console.log(`Parsed block: "${combinedText.trim().substring(0, 30)}..." - fontSize: ${firstSeg.fontSize}px, color: ${firstSeg.color}`);
+                                    }
+                                    currentLine = [];
+                                    currentLineType = null;
+                                }
+                                
+                                if (lineText || lineIndex === 0) {
+                                    // Add text to current line
+                                    currentLine.push({
+                                        text: lineText,
+                                        fontSize: fontSize,
+                                        fontFamily: attrs.font || 'Calibri',
+                                        color: attrs.color || '#333333',
+                                        bold: attrs.bold || type === 'heading',
+                                        italic: attrs.italic || false,
+                                        type: type
+                                    });
+                                    currentLineType = type;
+                                }
+                            });
+                        }
+                    });
+                    
+                    // Save any remaining line
+                    if (currentLine.length > 0) {
+                        const combinedText = currentLine.map(seg => seg.text).join('');
+                        if (combinedText.trim()) {
+                            const firstSeg = currentLine[0];
+                            blocks.push({
+                                type: firstSeg.type,
+                                text: combinedText.trim(),
+                                fontSize: firstSeg.fontSize,
+                                fontFamily: firstSeg.fontFamily,
+                                color: firstSeg.color,
+                                bold: firstSeg.bold,
+                                italic: firstSeg.italic
+                            });
+                            console.log(`Parsed block: "${combinedText.trim().substring(0, 30)}..." - fontSize: ${firstSeg.fontSize}px, color: ${firstSeg.color}`);
+                        }
+                    }
+
+                    return blocks;
+                }
+
+                // If content is an array of blocks (legacy format)
+                if (Array.isArray(content)) {
+                    return content;
+                }
+
+                // Empty content
+                return [];
+            }
+
+            return { calculateSlides };
+        })();
+
         // ===========================================================================================
         // STORAGE MODULE - IndexedDB wrapper
         // ===========================================================================================
@@ -362,6 +886,11 @@
             let quill = null;
 
             function init(containerId) {
+                // Register custom size format
+                const SizeStyle = Quill.import('attributors/style/size');
+                SizeStyle.whitelist = ['10px', '12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px', '40px', '48px'];
+                Quill.register(SizeStyle, true);
+
                 quill = new Quill(`#${containerId}`, {
                     theme: 'snow',
                     modules: {
@@ -416,11 +945,11 @@
             function setFontSize(size) {
                 if (!quill) return;
                 const selection = quill.getSelection();
-                const sizeStr = `${size}pt`;
+                const sizeStr = `${size}px`;
                 if (!selection || selection.length === 0) {
                     quill.format('size', sizeStr);
                 } else {
-                    quill.formatText(selection.index, selection.length, { 'size': sizeStr });
+                    quill.formatText(selection.index, selection.length, 'size', sizeStr);
                 }
             }
 
@@ -430,7 +959,7 @@
                 if (!selection || selection.length === 0) {
                     quill.format('color', color);
                 } else {
-                    quill.formatText(selection.index, selection.length, { 'color': color });
+                    quill.formatText(selection.index, selection.length, 'color', color);
                 }
             }
 
@@ -453,6 +982,18 @@
             let currentDocumentName = 'Untitled Presentation';
             let currentPresentationDate = new Date().toISOString().split('T')[0];
             let autoSaveInterval = null;
+            let slidePreviewTimeout = null;
+            let allSlides = [];
+            let currentSlideIndex = 0;
+            let fontScaleFactor = 0.95; // Calibration variable for font scaling
+
+            // Debounce utility for slide preview updates
+            function debounceSlidePreview() {
+                if (slidePreviewTimeout) clearTimeout(slidePreviewTimeout);
+                slidePreviewTimeout = setTimeout(() => {
+                    updateSlidePreview();
+                }, 300); // 300ms debounce
+            }
 
             async function init() {
                 console.log('Initializing CrossFormat...');
@@ -466,6 +1007,8 @@
                     if (SectionManager.getAllSections().length === 0) {
                         createInitialSection();
                     }
+                    // Initial slide preview update
+                    updateSlidePreview();
                     console.log('CrossFormat initialized successfully');
                 } catch (error) {
                     console.error('Initialization error:', error);
@@ -504,10 +1047,12 @@
 
                 document.getElementById('font-size-selector').addEventListener('change', (e) => {
                     EditorManager.setFontSize(parseInt(e.target.value));
+                    debounceSlidePreview(); // Update slides when font size changes
                 });
 
                 document.getElementById('text-color-picker').addEventListener('change', (e) => {
                     EditorManager.setColor(e.target.value);
+                    debounceSlidePreview(); // Update slides when color changes
                 });
 
                 document.getElementById('doc-name').addEventListener('change', (e) => {
@@ -518,13 +1063,56 @@
                     currentPresentationDate = e.target.value;
                 });
 
+                // Slide preview modal event listeners
+                document.querySelector('.modal-close-preview').addEventListener('click', () => closeSlidePreviewModal());
+                document.getElementById('prev-slide-btn').addEventListener('click', () => prevSlide());
+                document.getElementById('next-slide-btn').addEventListener('click', () => nextSlide());
+
+                // Keyboard navigation for slide preview
+                document.addEventListener('keydown', (e) => {
+                    const modal = document.getElementById('slide-preview-modal');
+                    if (modal.style.display === 'flex') {
+                        if (e.key === 'ArrowLeft') {
+                            e.preventDefault();
+                            prevSlide();
+                        } else if (e.key === 'ArrowRight') {
+                            e.preventDefault();
+                            nextSlide();
+                        } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            closeSlidePreviewModal();
+                        }
+                    }
+                });
+
+                // Calibration slider for font scaling
+                document.getElementById('font-scale-slider').addEventListener('input', (e) => {
+                    fontScaleFactor = parseFloat(e.target.value);
+                    document.getElementById('scale-value').textContent = `${fontScaleFactor.toFixed(2)}x`;
+                    console.log(`[CALIBRATION] Font scale factor changed to: ${fontScaleFactor.toFixed(2)}x (display only, not recalculating)`);
+                    
+                    // Only re-render current slide with new scale (don't recalculate slide breaks)
+                    if (currentSlideIndex !== null && currentSlideIndex >= 0) {
+                        showSlideInModal(currentSlideIndex);
+                    }
+                });
+
                 EditorManager.onChange(() => onEditorChange());
             }
 
             function setupSectionListeners() {
-                SectionManager.on('sectionAdded', () => renderSections());
-                SectionManager.on('sectionUpdated', () => renderSections());
-                SectionManager.on('sectionDeleted', () => renderSections());
+                SectionManager.on('sectionAdded', () => {
+                    renderSections();
+                    debounceSlidePreview(); // Update slides when section added
+                });
+                SectionManager.on('sectionUpdated', () => {
+                    renderSections();
+                    debounceSlidePreview(); // Update slides when section updated
+                });
+                SectionManager.on('sectionDeleted', () => {
+                    renderSections();
+                    debounceSlidePreview(); // Update slides when section deleted
+                });
                 SectionManager.on('sectionSelected', (section) => onSectionSelected(section));
             }
 
@@ -539,7 +1127,7 @@
                 if (currentSection) {
                     SectionManager.updateSectionContent(currentSection.id, EditorManager.getContent());
                 }
-                updateSlidePreview();
+                debounceSlidePreview(); // Debounced to avoid excessive recalculations
             }
 
             function onSectionSelected(section) {
@@ -547,7 +1135,7 @@
                 document.getElementById('current-section-title').textContent = section.title;
                 document.getElementById('edit-section-btn').style.display = 'inline-block';
                 renderSections();
-                updateSlidePreview();
+                debounceSlidePreview(); // Update slides when section selected
                 EditorManager.focus();
             }
 
@@ -737,16 +1325,161 @@
 
             function updateSlidePreview() {
                 const sections = SectionManager.getAllSections();
-                document.getElementById('slide-count').textContent = `${sections.length} section${sections.length !== 1 ? 's' : ''}`;
-                document.getElementById('slide-preview').innerHTML = `
-                    <div class="preview-placeholder">
-                        <p><strong>${sections.length}</strong> section${sections.length !== 1 ? 's' : ''}</p>
-                        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">
-                            Slide preview coming in Phase 2
-                        </p>
+                
+                // Calculate slides - always uses actual font sizes
+                const settings = {
+                    continuationFormat: '(continued)', // or '(X of Y)'
+                    showContinuationMarkers: true
+                };
+                
+                allSlides = SlideCalculator.calculateSlides(sections, 'title-content', settings);
+                console.log(`Generated ${allSlides.length} slides from ${sections.length} sections`);
+                
+                // Update slide count
+                document.getElementById('slide-count').textContent = `${allSlides.length} slide${allSlides.length !== 1 ? 's' : ''}`;
+                
+                // Update sidebar summary
+                const summaryDiv = document.getElementById('preview-summary');
+                
+                if (allSlides.length === 0) {
+                    summaryDiv.innerHTML = `
+                        <p>Add content to see slides</p>
+                    `;
+                } else {
+                    summaryDiv.innerHTML = `
+                        <p style="font-size: 1.2rem; margin-bottom: 0.5rem;"><strong>${allSlides.length}</strong> slide${allSlides.length !== 1 ? 's' : ''} generated</p>
+                        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Click below to preview all slides</p>
+                        <button id="open-slide-preview-btn" class="btn btn-primary" onclick="CrossFormatApp.openSlidePreviewModal()">Preview All Slides</button>
+                    `;
+                }
+            }
+
+            function openSlidePreviewModal() {
+                if (allSlides.length === 0) return;
+                currentSlideIndex = 0;
+                showSlideInModal(0);
+                document.getElementById('slide-preview-modal').style.display = 'flex';
+            }
+
+            function closeSlidePreviewModal() {
+                document.getElementById('slide-preview-modal').style.display = 'none';
+            }
+
+            function showSlideInModal(index) {
+                if (index < 0 || index >= allSlides.length) return;
+                
+                currentSlideIndex = index;
+                const slide = allSlides[index];
+                
+                // Update navigation info
+                document.getElementById('slide-nav-info').textContent = `Slide ${index + 1} of ${allSlides.length}`;
+                
+                // Update button states
+                document.getElementById('prev-slide-btn').disabled = index === 0;
+                document.getElementById('next-slide-btn').disabled = index === allSlides.length - 1;
+                
+                // Render slide
+                document.getElementById('slide-carousel').innerHTML = renderSlidePreview(slide);
+            }
+
+            function nextSlide() {
+                if (currentSlideIndex < allSlides.length - 1) {
+                    showSlideInModal(currentSlideIndex + 1);
+                }
+            }
+
+            function prevSlide() {
+                if (currentSlideIndex > 0) {
+                    showSlideInModal(currentSlideIndex - 1);
+                }
+            }
+
+            function renderSlidePreview(slide) {
+                const continuationInfo = slide.continuationMarker;
+                const showMarkers = continuationInfo.isMultipart;
+                
+                return `
+                    <div class="slide-preview-item" data-slide-number="${slide.slideNumber}">
+                        <div class="slide-preview-header">
+                            <div>
+                                <span class="slide-number">Slide ${slide.slideNumber}</span>
+                                ${showMarkers ? `<span class="continuation-badge">${continuationInfo.partNumber}/${continuationInfo.totalParts}</span>` : ''}
+                            </div>
+                            <span class="slide-section-badge">${escapeHtml(slide.sectionTitle)}</span>
+                        </div>
+                        
+                        <div class="slide-preview-title" style="font-size: ${slide.title.fontSize * 0.85}px; font-weight: bold;">
+                            ${escapeHtml(slide.title.fullText)}
+                        </div>
+                        
+                        <div class="slide-preview-content">
+                            ${slide.content.map((block, idx) => renderContentBlock(block, idx, slide.content.length, continuationInfo)).join('')}
+                        </div>
+                        
+                        <div class="slide-preview-footer">
+                            <small>${Math.round((slide.estimatedHeight / slide.maxHeight) * 100)}% full</small>
+                        </div>
                     </div>
                 `;
             }
+
+            function renderContentBlock(block, index, totalBlocks, continuationInfo) {
+                const originalSize = block.fontSize;
+                const fontSize = block.fontSize * fontScaleFactor; // Use calibration variable
+                const lineHeight = 1.5;
+                const marginBottom = fontSize * 0.2; // Proportional to font size
+                const style = `font-size: ${fontSize}px; line-height: ${lineHeight}; color: ${block.color}; ${block.bold ? 'font-weight: bold;' : ''} ${block.italic ? 'font-style: italic;' : ''}`;
+                
+                // Log debug info for first block
+                if (index === 0) {
+                    // Calculate what the height SHOULD be based on calculation (at 1.0x scale)
+                    const calcFontSize = block.fontSize * 1.0;
+                    const calcLineHeight = calcFontSize * 1.5;
+                    const wordCount = block.text.split(' ').length;
+                    const estimatedLines = Math.ceil(wordCount / 10);
+                    const calcHeight = estimatedLines * calcLineHeight;
+                    
+                    // Actual rendered size
+                    const renderedHeight = estimatedLines * (fontSize * lineHeight);
+                    
+                    console.log(`[CALIBRATION] First block analysis:`);
+                    console.log(`  Original font: ${originalSize}px (used in calculation)`);
+                    console.log(`  Rendered font: ${fontSize.toFixed(1)}px (${fontScaleFactor}x scale)`);
+                    console.log(`  Est. calc height: ${calcHeight.toFixed(0)}px (at 1.0x)`);
+                    console.log(`  Est. render height: ${renderedHeight.toFixed(0)}px (at ${fontScaleFactor}x)`);
+                    console.log(`  Ratio: ${(renderedHeight / calcHeight).toFixed(2)}x`);
+                    
+                    // Update debug panel
+                    document.getElementById('debug-original-size').textContent = `Calc: ${originalSize}px`;
+                    document.getElementById('debug-scaled-size').textContent = `Display: ${fontSize.toFixed(1)}px`;
+                    document.getElementById('debug-calc-height').textContent = `Calc H: ${calcHeight.toFixed(0)}px`;
+                    document.getElementById('debug-line-count').textContent = `Render H: ${renderedHeight.toFixed(0)}px`;
+                }
+                
+                // Add continuation dots
+                let text = escapeHtml(block.text);
+                const isFirst = index === 0;
+                const isLast = index === totalBlocks - 1;
+                
+                // Add ".." at the beginning if this slide continues from previous
+                if (isFirst && continuationInfo && continuationInfo.hasPrevious) {
+                    text = '<span style="color: #999;">.. </span>' + text;
+                }
+                
+                // Add "..." at the end if this slide continues to next
+                if (isLast && continuationInfo && continuationInfo.hasNext) {
+                    text = text + '<span style="color: #999;"> ...</span>';
+                }
+                
+                if (block.type === 'heading') {
+                    return `<p style="${style}; margin: 0 0 ${marginBottom * 1.5}px 0; font-weight: bold;">${text}</p>`;
+                } else if (block.type === 'bullet') {
+                    return `<p style="${style}; margin: 0 0 ${marginBottom}px 12px;">• ${text}</p>`;
+                } else {
+                    return `<p style="${style}; margin: 0 0 ${marginBottom}px 0;">${text}</p>`;
+                }
+            }
+
 
             function escapeHtml(text) {
                 const div = document.createElement('div');
@@ -757,7 +1490,7 @@
             // Expose delete function globally
             window.appDeleteSection = deleteSection;
 
-            return { init };
+            return { init, openSlidePreviewModal };
         })();
 
         // Initialize on DOM ready
