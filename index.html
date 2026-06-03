@@ -21,8 +21,8 @@
             </div>
             <div class="header-right">
                 <input type="text" id="doc-name" placeholder="Untitled Presentation" />
-                <label for="presentation-date" style="font-size: 0.85rem; color: rgba(255,255,255,0.9);">Date:</label>
-                <input type="date" id="presentation-date" />
+                <label for="presentation-date" style="font-size: 0.85rem; color: rgba(255,255,255,0.9);">Presentation Date:</label>
+                <input type="date" id="presentation-date" title="Date when this presentation will be delivered/used" />
                 <button id="save-btn" class="btn btn-primary">Save</button>
                 <button id="load-btn" class="btn btn-secondary">Load</button>
                 <button id="export-btn" class="btn btn-secondary" title="Export document as JSON file">📤 Export</button>
@@ -1203,10 +1203,18 @@
 
                 document.getElementById('doc-name').addEventListener('change', (e) => {
                     currentDocumentName = e.target.value || 'Untitled Presentation';
+                    // Auto-save when document name changes to prevent data loss
+                    if (currentDocumentId) {
+                        saveDocument(true); // Silent save
+                    }
                 });
 
                 document.getElementById('presentation-date').addEventListener('change', (e) => {
                     currentPresentationDate = e.target.value;
+                    // Auto-save when presentation date changes to prevent data loss
+                    if (currentDocumentId) {
+                        saveDocument(true); // Silent save
+                    }
                 });
 
                 // Slide preview modal event listeners
