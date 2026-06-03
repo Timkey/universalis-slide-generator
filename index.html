@@ -25,6 +25,9 @@
                 <input type="date" id="presentation-date" />
                 <button id="save-btn" class="btn btn-primary">Save</button>
                 <button id="load-btn" class="btn btn-secondary">Load</button>
+                <button id="export-btn" class="btn btn-secondary" title="Export document as JSON file">📤 Export</button>
+                <button id="import-btn" class="btn btn-secondary" title="Import document from JSON file">📥 Import</button>
+                <input type="file" id="import-file-input" accept=".json" style="display: none;" />
             </div>
         </header>
 
@@ -1153,6 +1156,9 @@
             function setupEventListeners() {
                 document.getElementById('save-btn').addEventListener('click', () => saveDocument());
                 document.getElementById('load-btn').addEventListener('click', () => showLoadDialog());
+                document.getElementById('export-btn').addEventListener('click', () => exportDocument());
+                document.getElementById('import-btn').addEventListener('click', () => importDocument());
+                document.getElementById('import-file-input').addEventListener('change', handleImportFile);
                 document.getElementById('new-doc-btn').addEventListener('click', () => createNewDocument());
                 document.getElementById('add-section-btn').addEventListener('click', () => showSectionModal());
                 document.getElementById('edit-section-btn').addEventListener('click', () => showSectionModal(true));
@@ -1483,6 +1489,94 @@
                 } catch (error) {
                     console.error('Load error:', error);
                     alert('Load failed: ' + error.message);
+                }
+            }
+
+            async function exportDocument() {
+                try {
+                    // Save current section content first
+                    const currentSection = SectionManager.getCurrentSection();
+                    if (currentSection) {
+                        SectionManager.updateSectionContent(currentSection.id, EditorManager.getContent());
+                    }
+
+                    // Build export data
+                    const exportData = {
+                        version: '1.0',
+                        exportDate: new Date().toISOString(),
+                        document: {
+                            name: currentDocumentName,
+                            presentationDate: currentPresentationDate,
+                            sections: SectionManager.getAllSections()
+                        }
+                    };
+
+                    // Convert to JSON
+                    const jsonString = JSON.stringify(exportData, null, 2);
+                    
+                    // Create blob and download
+                    const blob = new Blob([jsonString], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${currentDocumentName || 'document'}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+
+                    console.log('Document exported:', currentDocumentName);
+                } catch (error) {
+                    console.error('Export error:', error);
+                    alert('Export failed: ' + error.message);
+                }
+            }
+
+            async function importDocument() {
+                const fileInput = document.getElementById('import-file-input');
+                fileInput.click();
+            }
+
+            async function handleImportFile(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                try {
+                    const text = await file.text();
+                    const importData = JSON.parse(text);
+
+                    // Validate import data
+                    if (!importData.document || !importData.document.sections) {
+                        throw new Error('Invalid document format');
+                    }
+
+                    // Load the imported document
+                    currentDocumentId = null; // Will create new document on save
+                    currentDocumentName = importData.document.name || 'Imported Document';
+                    currentPresentationDate = importData.document.presentationDate || new Date().toISOString().split('T')[0];
+                    
+                    document.getElementById('doc-name').value = currentDocumentName;
+                    document.getElementById('presentation-date').value = currentPresentationDate;
+
+                    SectionManager.loadSections(importData.document.sections);
+                    const sections = SectionManager.getAllSections();
+                    if (sections.length > 0) {
+                        SectionManager.selectSection(sections[0].id);
+                    }
+
+                    renderSections();
+                    
+                    // Auto-save the imported document
+                    await saveDocument(true);
+                    
+                    alert('Document imported successfully!');
+                    console.log('Document imported:', currentDocumentName);
+                } catch (error) {
+                    console.error('Import error:', error);
+                    alert('Import failed: ' + error.message);
+                } finally {
+                    // Reset file input
+                    event.target.value = '';
                 }
             }
 
