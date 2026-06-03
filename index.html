@@ -131,6 +131,20 @@
                 </div>
             </div>
             
+            <!-- Copy Buttons Toolbar -->
+            <div id="copy-buttons-toolbar" style="background: #f8f9fa; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <button id="copy-title-btn" class="btn btn-sm btn-secondary" title="Copy title only">
+                    📋 Copy Title
+                </button>
+                <button id="copy-content-btn" class="btn btn-sm btn-secondary" title="Copy content only">
+                    📋 Copy Content
+                </button>
+                <button id="copy-entire-slide-btn" class="btn btn-sm btn-primary" title="Copy entire slide (title + content)">
+                    📋 Copy Entire Slide
+                </button>
+                <span id="copy-feedback" style="margin-left: auto; color: var(--success-color); font-weight: 600; opacity: 0; transition: opacity 0.3s;">✓ Copied!</span>
+            </div>
+            
             <div class="modal-body slide-modal-body">
                 <button id="prev-slide-btn" class="slide-nav-btn slide-nav-prev" title="Previous slide (←)">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1546,6 +1560,11 @@
                 document.getElementById('prev-slide-btn').disabled = index === 0;
                 document.getElementById('next-slide-btn').disabled = index === allSlides.length - 1;
                 
+                // Update copy button handlers
+                document.getElementById('copy-title-btn').onclick = () => copySlideTitle(slide.slideNumber);
+                document.getElementById('copy-content-btn').onclick = () => copySlideContent(slide.slideNumber);
+                document.getElementById('copy-entire-slide-btn').onclick = () => copyEntireSlide(slide.slideNumber);
+                
                 // Render slide
                 document.getElementById('slide-carousel').innerHTML = renderSlidePreview(slide);
             }
@@ -1559,6 +1578,94 @@
             function prevSlide() {
                 if (currentSlideIndex > 0) {
                     showSlideInModal(currentSlideIndex - 1);
+                }
+            }
+
+            // Copy Functions
+            async function copySlideTitle(slideNumber) {
+                const slide = allSlides[slideNumber];
+                if (!slide) return;
+
+                const titleHtml = formatTitleAsHtml(slide);
+                const titleText = slide.title.fullText;
+
+                try {
+                    await copyToClipboard(titleHtml, titleText);
+                    showCopyFeedback();
+                } catch (err) {
+                    console.error('Failed to copy title:', err);
+                    alert('Failed to copy to clipboard');
+                }
+            }
+
+            async function copySlideContent(slideNumber) {
+                const slide = allSlides[slideNumber];
+                if (!slide) return;
+
+                const contentHtml = formatContentAsHtml(slide);
+                const contentText = slide.content.map(block => block.text).join('\n');
+
+                try {
+                    await copyToClipboard(contentHtml, contentText);
+                    showCopyFeedback();
+                } catch (err) {
+                    console.error('Failed to copy content:', err);
+                    alert('Failed to copy to clipboard');
+                }
+            }
+
+            async function copyEntireSlide(slideNumber) {
+                const slide = allSlides[slideNumber];
+                if (!slide) return;
+
+                const titleHtml = formatTitleAsHtml(slide);
+                const contentHtml = formatContentAsHtml(slide);
+                const entireHtml = titleHtml + contentHtml;
+                const entireText = slide.title.fullText + '\n\n' + slide.content.map(block => block.text).join('\n');
+
+                try {
+                    await copyToClipboard(entireHtml, entireText);
+                    showCopyFeedback();
+                } catch (err) {
+                    console.error('Failed to copy slide:', err);
+                    alert('Failed to copy to clipboard');
+                }
+            }
+
+            function formatTitleAsHtml(slide) {
+                const title = slide.title;
+                return `<p style="font-family: ${title.fontFamily}; font-size: ${title.fontSize}px; color: ${title.color}; font-weight: ${title.bold ? 'bold' : 'normal'}; margin: 0;">${escapeHtml(title.fullText)}</p>`;
+            }
+
+            function formatContentAsHtml(slide) {
+                return slide.content.map(block => {
+                    const style = `font-family: ${block.fontFamily || 'Calibri'}; font-size: ${block.fontSize}px; color: ${block.color}; font-weight: ${block.bold ? 'bold' : 'normal'}; font-style: ${block.italic ? 'italic' : 'normal'}; margin: 0 0 ${block.fontSize * 0.2}px 0;`;
+                    const text = escapeHtml(block.text);
+                    
+                    if (block.type === 'bullet') {
+                        return `<p style="${style} margin-left: 12px;">• ${text}</p>`;
+                    } else {
+                        return `<p style="${style}">${text}</p>`;
+                    }
+                }).join('');
+            }
+
+            async function copyToClipboard(html, plainText) {
+                const clipboardItem = new ClipboardItem({
+                    'text/html': new Blob([html], { type: 'text/html' }),
+                    'text/plain': new Blob([plainText], { type: 'text/plain' })
+                });
+                
+                await navigator.clipboard.write([clipboardItem]);
+            }
+
+            function showCopyFeedback() {
+                const feedback = document.getElementById('copy-feedback');
+                if (feedback) {
+                    feedback.style.opacity = '1';
+                    setTimeout(() => {
+                        feedback.style.opacity = '0';
+                    }, 2000);
                 }
             }
 
@@ -1672,7 +1779,13 @@
             window.appMoveSectionUp = moveSectionUp;
             window.appMoveSectionDown = moveSectionDown;
 
-            return { init, openSlidePreviewModal };
+            return { 
+                init, 
+                openSlidePreviewModal,
+                copySlideTitle,
+                copySlideContent,
+                copyEntireSlide
+            };
         })();
 
         // Initialize on DOM ready

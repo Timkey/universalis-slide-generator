@@ -139,7 +139,8 @@ body {
     background-color: #5a6268;
 }
 
-.btn-small {
+.btn-small,
+.btn-sm {
     padding: 0.25rem 0.5rem;
     font-size: 0.8rem;
 }

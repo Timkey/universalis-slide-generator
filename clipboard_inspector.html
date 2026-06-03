@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PowerPoint Clipboard Inspector - Phase 4B Research</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            padding: 2rem;
+            background: #f5f5f5;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #2563eb;
+            margin-bottom: 0.5rem;
+        }
+        
+        .subtitle {
+            color: #64748b;
+            margin-bottom: 2rem;
+        }
+        
+        .instructions {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 4px;
+        }
+        
+        .instructions h2 {
+            color: #92400e;
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .instructions ol {
+            margin-left: 1.5rem;
+            color: #78350f;
+        }
+        
+        .paste-area {
+            width: 100%;
+            min-height: 150px;
+            padding: 1rem;
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            margin-bottom: 2rem;
+            background: #f8fafc;
+        }
+        
+        .paste-area:focus {
+            outline: none;
+            border-color: #2563eb;
+            background: white;
+        }
+        
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        
+        button:hover {
+            background: #1d4ed8;
+        }
+        
+        button:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+        
+        .results {
+            margin-top: 2rem;
+        }
+        
+        .result-section {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .result-section h3 {
+            color: #1e293b;
+            margin-bottom: 0.75rem;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .badge {
+            display: inline-block;
+            background: #2563eb;
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .success {
+            background: #10b981;
+        }
+        
+        .warning {
+            background: #f59e0b;
+        }
+        
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 1rem;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 0.875rem;
+            line-height: 1.5;
+        }
+        
+        .mime-type {
+            font-family: 'Monaco', 'Courier New', monospace;
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 0.25rem 0.5rem;
+            border-radius: 3px;
+            font-size: 0.875rem;
+        }
+        
+        .finding {
+            background: #dcfce7;
+            border-left: 4px solid #10b981;
+            padding: 1rem;
+            margin-top: 2rem;
+            border-radius: 4px;
+        }
+        
+        .finding h3 {
+            color: #065f46;
+            margin-bottom: 0.5rem;
+        }
+        
+        .finding ul {
+            margin-left: 1.5rem;
+            color: #047857;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔬 PowerPoint Clipboard Inspector</h1>
+        <p class="subtitle">Phase 4B Research: Reverse-Engineering PowerPoint's Clipboard Format</p>
+        
+        <div class="instructions">
+            <h2>📋 Instructions:</h2>
+            <ol>
+                <li>Open PowerPoint and select 1-2 slides</li>
+                <li>Copy them (Cmd+C or right-click → Copy)</li>
+                <li>Click in the text area below and paste (Cmd+V)</li>
+                <li>Click "Analyze Clipboard" button</li>
+            </ol>
+        </div>
+        
+        <div contenteditable="true" class="paste-area" id="pasteArea" placeholder="Click here and paste your PowerPoint slides...">
+            Click here and paste (Cmd+V) after copying slides from PowerPoint...
+        </div>
+        
+        <button id="analyzeBtn" onclick="analyzeClipboard()">🔍 Analyze Clipboard</button>
+        <button onclick="clearResults()" style="margin-left: 1rem; background: #64748b;">Clear Results</button>
+        
+        <div id="results" class="results"></div>
+    </div>
+    
+    <script>
+        let clipboardData = null;
+        
+        // Capture paste event
+        document.getElementById('pasteArea').addEventListener('paste', (e) => {
+            e.preventDefault();
+            clipboardData = e.clipboardData;
+            
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = `
+                <div class="result-section">
+                    <h3>✅ Clipboard Data Captured</h3>
+                    <p>Found ${clipboardData.types.length} data types. Click "Analyze Clipboard" to examine them.</p>
+                </div>
+            `;
+            
+            document.getElementById('analyzeBtn').disabled = false;
+        });
+        
+        function analyzeClipboard() {
+            if (!clipboardData) {
+                alert('Please paste PowerPoint slides first!');
+                return;
+            }
+            
+            const resultsDiv = document.getElementById('results');
+            let html = '<h2 style="margin-bottom: 1rem; color: #1e293b;">📊 Analysis Results</h2>';
+            
+            // Show all MIME types found
+            html += `
+                <div class="result-section">
+                    <h3>📦 Available MIME Types <span class="badge success">${clipboardData.types.length} found</span></h3>
+                    <p style="margin-bottom: 0.75rem;">PowerPoint provides these data formats on the clipboard:</p>
+            `;
+            
+            clipboardData.types.forEach((type, index) => {
+                html += `<div style="margin-bottom: 0.5rem;"><strong>${index + 1}.</strong> <span class="mime-type">${escapeHtml(type)}</span></div>`;
+            });
+            
+            html += '</div>';
+            
+            // Try to extract and show each format
+            clipboardData.types.forEach((type) => {
+                try {
+                    if (type.includes('text/plain')) {
+                        const text = clipboardData.getData('text/plain');
+                        html += `
+                            <div class="result-section">
+                                <h3>📝 Plain Text (${text.length} chars)</h3>
+                                <pre>${escapeHtml(text.substring(0, 500))}${text.length > 500 ? '\n\n... (truncated)' : ''}</pre>
+                            </div>
+                        `;
+                    }
+                    
+                    if (type.includes('text/html')) {
+                        const htmlContent = clipboardData.getData('text/html');
+                        html += `
+                            <div class="result-section">
+                                <h3>🌐 HTML Format (${htmlContent.length} chars)</h3>
+                                <pre>${escapeHtml(htmlContent.substring(0, 1000))}${htmlContent.length > 1000 ? '\n\n... (truncated)' : ''}</pre>
+                            </div>
+                        `;
+                    }
+                    
+                    if (type.includes('text/rtf')) {
+                        const rtf = clipboardData.getData('text/rtf');
+                        html += `
+                            <div class="result-section">
+                                <h3>📄 RTF Format (${rtf.length} chars)</h3>
+                                <pre>${escapeHtml(rtf.substring(0, 500))}${rtf.length > 500 ? '\n\n... (truncated)' : ''}</pre>
+                            </div>
+                        `;
+                    }
+                } catch (err) {
+                    console.error('Error reading type:', type, err);
+                }
+            });
+            
+            // Analysis and conclusions
+            const hasHTML = clipboardData.types.some(t => t.includes('html'));
+            const hasRTF = clipboardData.types.some(t => t.includes('rtf'));
+            const hasMicrosoft = clipboardData.types.some(t => 
+                t.includes('microsoft') || 
+                t.includes('powerpoint') || 
+                t.includes('office') ||
+                t.includes('vnd.ms') ||
+                t.includes('vnd.openxml')
+            );
+            
+            html += `
+                <div class="finding">
+                    <h3>🎯 Key Findings:</h3>
+                    <ul>
+                        <li><strong>HTML Format:</strong> ${hasHTML ? '✅ Available' : '❌ Not found'}</li>
+                        <li><strong>RTF Format:</strong> ${hasRTF ? '✅ Available' : '❌ Not found'}</li>
+                        <li><strong>Microsoft-Specific Formats:</strong> ${hasMicrosoft ? '✅ Found (proprietary)' : '⚠️ Not detected'}</li>
+                    </ul>
+                    
+                    <h3 style="margin-top: 1rem;">💡 Recommendations:</h3>
+                    <ul>
+            `;
+            
+            if (hasMicrosoft) {
+                html += `
+                    <li><strong>Phase 5 (Advanced Copy):</strong> ⚠️ Challenging - PowerPoint uses proprietary formats that browsers cannot generate</li>
+                    <li><strong>Phase 6 (PPTX Download):</strong> ✅ Recommended - Generate actual .pptx files using PptxGenJS library</li>
+                    <li><strong>Current Phase 4A:</strong> ✅ Works - Manual copy/paste with HTML/RTF formatting</li>
+                `;
+            } else if (hasHTML) {
+                html += `
+                    <li><strong>Phase 5 (Advanced Copy):</strong> ✅ Potentially feasible - PowerPoint accepts HTML</li>
+                    <li><strong>Browser Clipboard API:</strong> Can write HTML format that PowerPoint might accept</li>
+                    <li><strong>Next Step:</strong> Test generating HTML in CrossFormat and pasting into PowerPoint</li>
+                `;
+            } else {
+                html += `
+                    <li><strong>Note:</strong> Limited clipboard data detected - may need more testing</li>
+                `;
+            }
+            
+            html += `
+                    </ul>
+                </div>
+            `;
+            
+            resultsDiv.innerHTML = html;
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('pasteArea').textContent = 'Click here and paste (Cmd+V) after copying slides from PowerPoint...';
+            clipboardData = null;
+            document.getElementById('analyzeBtn').disabled = false;
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
