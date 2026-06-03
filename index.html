@@ -222,6 +222,9 @@
     <!-- Quill JS -->
     <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
     
+    <!-- PptxGenJS - PowerPoint generation library -->
+    <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+    
     <!-- Embedded App JavaScript (Single-file version - works with file:// and http://) -->
     <script>
         // ===========================================================================================
@@ -1534,6 +1537,7 @@
                         <p style="font-size: 1.2rem; margin-bottom: 0.5rem;"><strong>${allSlides.length}</strong> slide${allSlides.length !== 1 ? 's' : ''} generated</p>
                         <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Click below to preview all slides</p>
                         <button id="open-slide-preview-btn" class="btn btn-primary" onclick="CrossFormatApp.openSlidePreviewModal()">Preview All Slides</button>
+                        <button id="download-pptx-btn" class="btn btn-secondary" onclick="CrossFormatApp.downloadAsPPTX()" style="margin-left: 0.5rem;">📥 Download PPTX</button>
                     `;
                 }
             }
@@ -1683,6 +1687,102 @@
                 }
             }
 
+            async function downloadAsPPTX() {
+                if (allSlides.length === 0) {
+                    alert('No slides to export. Add content first.');
+                    return;
+                }
+
+                try {
+                    // Create new presentation
+                    const pptx = new PptxGenJS();
+                    
+                    // Set layout (16:9 widescreen)
+                    pptx.layout = 'LAYOUT_16x9';
+                    
+                    // Set presentation properties
+                    pptx.author = 'CrossFormat';
+                    pptx.title = currentDocumentName;
+                    pptx.subject = 'Generated from CrossFormat';
+                    
+                    // Get template settings
+                    const template = TEMPLATE_LIBRARY['title-content'];
+                    
+                    // Iterate through all slides
+                    allSlides.forEach((slideData, index) => {
+                        const slide = pptx.addSlide();
+                        
+                        // Set slide background
+                        slide.background = { color: template.background.replace('#', '') };
+                        
+                        // Add title
+                        const title = slideData.title;
+                        slide.addText(title.fullText, {
+                            x: 0.5,
+                            y: 0.5,
+                            w: 9.0,
+                            h: 0.8,
+                            fontSize: title.fontSize,
+                            fontFace: title.fontFamily,
+                            color: title.color.replace('#', ''),
+                            bold: title.bold,
+                            valign: 'top',
+                            isTextBox: true
+                        });
+                        
+                        // Add content blocks
+                        let currentY = 1.5; // Start position for content
+                        slideData.content.forEach(block => {
+                            const lineHeight = (block.fontSize / 72) * 1.5; // Convert pt to inches with 1.5 line height
+                            const wordCount = block.text.split(' ').length;
+                            const estimatedLines = Math.ceil(wordCount / 10);
+                            const blockHeight = lineHeight * estimatedLines;
+                            
+                            slide.addText(block.text, {
+                                x: 0.5,
+                                y: currentY,
+                                w: 9.0,
+                                h: Math.max(blockHeight, 0.3),
+                                fontSize: block.fontSize,
+                                fontFace: block.fontFamily || 'Calibri',
+                                color: block.color.replace('#', ''),
+                                bold: block.bold || false,
+                                italic: block.italic || false,
+                                bullet: block.type === 'bullet',
+                                valign: 'top',
+                                isTextBox: true
+                            });
+                            
+                            currentY += blockHeight + 0.1; // Add slight spacing between blocks
+                        });
+                    });
+                    
+                    // Generate filename
+                    const fileName = `${currentDocumentName || 'Presentation'}.pptx`;
+                    
+                    // Download the file
+                    await pptx.writeFile({ fileName: fileName });
+                    
+                    console.log(`Successfully exported ${allSlides.length} slides to ${fileName}`);
+                    
+                    // Show success feedback
+                    const btn = document.getElementById('download-pptx-btn');
+                    if (btn) {
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = '✅ Downloaded!';
+                        btn.disabled = true;
+                        setTimeout(() => {
+                            btn.innerHTML = originalText;
+                            btn.disabled = false;
+                        }, 3000);
+                    }
+                    
+                } catch (err) {
+                    console.error('Failed to generate PPTX:', err);
+                    alert('Failed to generate PowerPoint file. Error: ' + err.message);
+                }
+            }
+
             function renderSlidePreview(slide) {
                 const continuationInfo = slide.continuationMarker;
                 const showMarkers = continuationInfo.isMultipart;
@@ -1798,7 +1898,8 @@
                 openSlidePreviewModal,
                 copySlideTitle,
                 copySlideContent,
-                copyEntireSlide
+                copyEntireSlide,
+                downloadAsPPTX
             };
         })();
 
