@@ -468,12 +468,10 @@
                         
                         const measurement = TextMeasurement.measureBlock(block, contentZone, scaleFactor);
                         
-                        // Add margin to height (matching renderContentBlock logic: fontSize * 0.2)
-                        const blockFontSize = (block.fontSize || contentZone.fontSize) * scaleFactor;
-                        const marginHeight = blockFontSize * 0.2;
-                        const totalBlockHeight = measurement.height + marginHeight;
+                        // No extra margin between paragraphs - just natural line flow
+                        const totalBlockHeight = measurement.height;
                         
-                        console.log(`  Block ${blockIndex}: "${block.text.substring(0, 30)}..." - ${block.fontSize}px font (scaled: ${(block.fontSize * scaleFactor).toFixed(1)}px), ${measurement.height}px text + ${marginHeight.toFixed(1)}px margin = ${totalBlockHeight.toFixed(1)}px total (${measurement.lineCount} lines)`);
+                        console.log(`  Block ${blockIndex}: "${block.text.substring(0, 30)}..." - ${block.fontSize}px font (scaled: ${(block.fontSize * scaleFactor).toFixed(1)}px), ${measurement.height}px total (${measurement.lineCount} lines)`);
                         
                         // Check if this single block is too large for one slide
                         if (totalBlockHeight > maxHeight) {
@@ -484,7 +482,7 @@
                             // Process each split block
                             splitBlocks.forEach((splitBlock, splitIndex) => {
                                 const splitMeasurement = TextMeasurement.measureBlock(splitBlock, contentZone, scaleFactor);
-                                const splitBlockHeight = splitMeasurement.height + marginHeight;
+                                const splitBlockHeight = splitMeasurement.height;
                                 
                                 if (currentHeight + splitBlockHeight > maxHeight && currentSlideContent.length > 0) {
                                     // Create slide with current content
@@ -1536,8 +1534,10 @@
                     summaryDiv.innerHTML = `
                         <p style="font-size: 1.2rem; margin-bottom: 0.5rem;"><strong>${allSlides.length}</strong> slide${allSlides.length !== 1 ? 's' : ''} generated</p>
                         <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Click below to preview all slides</p>
-                        <button id="open-slide-preview-btn" class="btn btn-primary" onclick="CrossFormatApp.openSlidePreviewModal()">Preview All Slides</button>
-                        <button id="download-pptx-btn" class="btn btn-secondary" onclick="CrossFormatApp.downloadAsPPTX()" style="margin-left: 0.5rem;">📥 Download PPTX</button>
+                        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+                            <button id="open-slide-preview-btn" class="btn btn-primary" onclick="CrossFormatApp.openSlidePreviewModal()">Preview All Slides</button>
+                            <button id="download-pptx-btn" class="btn btn-secondary" onclick="CrossFormatApp.downloadAsPPTX()">📥 Download PPTX</button>
+                        </div>
                     `;
                 }
             }
@@ -1657,7 +1657,7 @@
 
             function formatContentAsHtml(slide) {
                 return slide.content.map(block => {
-                    const style = `font-family: ${block.fontFamily || 'Calibri'}; font-size: ${block.fontSize}px; color: ${block.color}; font-weight: ${block.bold ? 'bold' : 'normal'}; font-style: ${block.italic ? 'italic' : 'normal'}; margin: 0 0 ${block.fontSize * 0.2}px 0;`;
+                    const style = `font-family: ${block.fontFamily || 'Calibri'}; font-size: ${block.fontSize}px; color: ${block.color}; font-weight: ${block.bold ? 'bold' : 'normal'}; font-style: ${block.italic ? 'italic' : 'normal'}; margin: 0; line-height: 1.5;`;
                     const text = escapeHtml(block.text);
                     
                     if (block.type === 'bullet') {
@@ -1718,42 +1718,45 @@
                         // Add title
                         const title = slideData.title;
                         slide.addText(title.fullText, {
-                            x: 0.5,
-                            y: 0.5,
-                            w: 9.0,
-                            h: 0.8,
+                            x: 0.3,
+                            y: 0.08,
+                            w: 9.4,
+                            h: 0.95,
                             fontSize: title.fontSize,
                             fontFace: title.fontFamily,
                             color: title.color.replace('#', ''),
                             bold: title.bold,
-                            valign: 'top',
-                            isTextBox: true
+                            valign: 'top'
                         });
                         
-                        // Add content blocks
-                        let currentY = 1.5; // Start position for content
-                        slideData.content.forEach(block => {
-                            const lineHeight = (block.fontSize / 72) * 1.5; // Convert pt to inches with 1.5 line height
-                            const wordCount = block.text.split(' ').length;
-                            const estimatedLines = Math.ceil(wordCount / 10);
-                            const blockHeight = lineHeight * estimatedLines;
-                            
-                            slide.addText(block.text, {
-                                x: 0.5,
-                                y: currentY,
-                                w: 9.0,
-                                h: Math.max(blockHeight, 0.3),
-                                fontSize: block.fontSize,
-                                fontFace: block.fontFamily || 'Calibri',
-                                color: block.color.replace('#', ''),
-                                bold: block.bold || false,
-                                italic: block.italic || false,
-                                bullet: block.type === 'bullet',
-                                valign: 'top',
-                                isTextBox: true
-                            });
-                            
-                            currentY += blockHeight + 0.1; // Add slight spacing between blocks
+                        // Combine all content blocks into ONE body text box
+                        // Build text array with formatting for each paragraph
+                        const bodyText = slideData.content.map((block, idx) => {
+                            return {
+                                text: block.text,
+                                options: {
+                                    fontSize: block.fontSize,
+                                    fontFace: block.fontFamily || 'Calibri',
+                                    color: block.color.replace('#', ''),
+                                    bold: block.bold || false,
+                                    italic: block.italic || false,
+                                    bullet: block.type === 'bullet' ? { type: 'bullet' } : undefined,
+                                    breakLine: idx < slideData.content.length - 1, // Break line except for last item
+                                    paraSpaceAfter: 0 // No extra paragraph spacing
+                                }
+                            };
+                        });
+                        
+                        // Add single content text box with all body content
+                        slide.addText(bodyText, {
+                            x: 0.3,
+                            y: 1.1,
+                            w: 9.4,
+                            h: 4.3,
+                            fontSize: 32, // Default, will be overridden by individual text options
+                            fontFace: 'Calibri',
+                            valign: 'top',
+                            wrap: true
                         });
                     });
                     
@@ -1797,7 +1800,7 @@
                             <span class="slide-section-badge">${escapeHtml(slide.sectionTitle)}</span>
                         </div>
                         
-                        <div class="slide-preview-title" style="font-size: ${slide.title.fontSize * 0.85}px; font-weight: bold;">
+                        <div class="slide-preview-title" style="font-size: ${slide.title.fontSize}px; font-weight: bold; font-family: ${slide.title.fontFamily};">
                             ${escapeHtml(slide.title.fullText)}
                         </div>
                         
@@ -1816,7 +1819,7 @@
                 const originalSize = block.fontSize;
                 const fontSize = block.fontSize * fontScaleFactor; // Use calibration variable
                 const lineHeight = 1.5;
-                const marginBottom = fontSize * 0.2; // Proportional to font size
+                const marginBottom = 0; // No extra margin between paragraphs
                 const style = `font-size: ${fontSize}px; line-height: ${lineHeight}; color: ${block.color}; ${block.bold ? 'font-weight: bold;' : ''} ${block.italic ? 'font-style: italic;' : ''}`;
                 
                 // Log debug info for first block
