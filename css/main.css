@@ -535,7 +535,7 @@ body {
 }
 
 .slide-preview-item {
-    background-color: white;
+    background-color: #FFFFC8;
     border: 1px solid var(--border-color);
     border-radius: 4px;
     margin-bottom: 1.5rem;
