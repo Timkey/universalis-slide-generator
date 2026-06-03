@@ -69,6 +69,9 @@
                         <span class="separator">|</span>
                         <label>Color:</label>
                         <input type="color" id="text-color-picker" value="#000000" />
+                        <button class="color-quick-btn" data-color="#FF0000" title="Red" style="background: #FF0000;"></button>
+                        <button class="color-quick-btn" data-color="#0000FF" title="Blue" style="background: #0000FF;"></button>
+                        <button class="color-quick-btn" data-color="#000000" title="Black" style="background: #000000;"></button>
                         <span class="separator">|</span>
                         <button id="insert-slide-break-btn" class="btn btn-secondary" title="Insert slide break">📄 Break</button>
                     </div>
@@ -1173,6 +1176,16 @@
                 document.getElementById('text-color-picker').addEventListener('change', (e) => {
                     EditorManager.setColor(e.target.value);
                     debounceSlidePreview(); // Update slides when color changes
+                });
+
+                // Quick color buttons
+                document.querySelectorAll('.color-quick-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const color = btn.dataset.color;
+                        EditorManager.setColor(color);
+                        document.getElementById('text-color-picker').value = color;
+                        debounceSlidePreview();
+                    });
                 });
 
                 document.getElementById('insert-slide-break-btn').addEventListener('click', () => {
