@@ -774,6 +774,7 @@
                 const doc = {
                     id: document.id || generateId(),
                     name: document.name || 'Untitled Presentation',
+                    presentationDate: document.presentationDate || new Date().toISOString().split('T')[0],
                     created: document.created || new Date().toISOString(),
                     modified: new Date().toISOString(),
                     sections: document.sections || [],
@@ -1109,7 +1110,6 @@
                 try {
                     await Storage.init();
                     EditorManager.init('editor-container');
-                    document.getElementById('presentation-date').value = currentPresentationDate;
                     setupEventListeners();
                     setupSectionListeners();
                     setupAutoSave();
@@ -1122,13 +1122,15 @@
                             console.log('Auto-loaded last active document:', lastActiveId);
                         } catch (error) {
                             console.error('Failed to auto-load last document:', error);
-                            // If auto-load fails, create initial section
+                            // If auto-load fails, set default date and create initial section
+                            document.getElementById('presentation-date').value = currentPresentationDate;
                             if (SectionManager.getAllSections().length === 0) {
                                 createInitialSection();
                             }
                         }
                     } else {
-                        // No last active document, create initial section
+                        // No last active document, set default date and create initial section
+                        document.getElementById('presentation-date').value = currentPresentationDate;
                         if (SectionManager.getAllSections().length === 0) {
                             createInitialSection();
                         }
