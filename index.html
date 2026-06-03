@@ -69,6 +69,8 @@
                         <span class="separator">|</span>
                         <label>Color:</label>
                         <input type="color" id="text-color-picker" value="#000000" />
+                        <span class="separator">|</span>
+                        <button id="insert-slide-break-btn" class="btn btn-secondary" title="Insert slide break">📄 Break</button>
                     </div>
                 </div>
 
@@ -427,6 +429,22 @@
                     console.log(`Section "${section.title}": ${blocks.length} blocks, maxHeight: ${maxHeight}px (85% of ${actualMaxHeight}px)`);
 
                     blocks.forEach((block, blockIndex) => {
+                        // Handle manual slide breaks
+                        if (block.type === 'slideBreak') {
+                            // Force a new slide if there's current content
+                            if (currentSlideContent.length > 0) {
+                                console.log(`  -> Manual slide break - creating slide (height: ${currentHeight.toFixed(1)}px)`);
+                                sectionSlides.push({
+                                    content: [...currentSlideContent],
+                                    height: currentHeight,
+                                    actualMaxHeight: actualMaxHeight
+                                });
+                                currentSlideContent = [];
+                                currentHeight = 0;
+                            }
+                            return; // Skip to next block
+                        }
+                        
                         const measurement = TextMeasurement.measureBlock(block, contentZone, scaleFactor);
                         
                         // Add margin to height (matching renderContentBlock logic: fontSize * 0.2)
@@ -572,6 +590,33 @@
                     let currentLineType = null;
 
                     content.ops.forEach((op, opIndex) => {
+                        // Check for slide break embed
+                        if (op.insert && typeof op.insert === 'object' && op.insert.slideBreak) {
+                            // Save any current line first
+                            if (currentLine.length > 0) {
+                                const combinedText = currentLine.map(seg => seg.text).join('');
+                                if (combinedText.trim()) {
+                                    const firstSeg = currentLine[0];
+                                    blocks.push({
+                                        type: firstSeg.type,
+                                        text: combinedText.trim(),
+                                        fontSize: firstSeg.fontSize,
+                                        fontFamily: firstSeg.fontFamily,
+                                        color: firstSeg.color,
+                                        bold: firstSeg.bold,
+                                        italic: firstSeg.italic
+                                    });
+                                }
+                                currentLine = [];
+                                currentLineType = null;
+                            }
+                            
+                            // Add slide break marker
+                            blocks.push({ type: 'slideBreak' });
+                            console.log('Slide break marker added');
+                            return;
+                        }
+                        
                         if (typeof op.insert === 'string') {
                             const attrs = op.attributes || {};
                             console.log('Op attributes:', attrs); // Debug log
@@ -909,6 +954,21 @@
                 SizeStyle.whitelist = ['10px', '12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px', '40px', '48px'];
                 Quill.register(SizeStyle, true);
 
+                // Register custom slide break blot
+                const BlockEmbed = Quill.import('blots/block/embed');
+                class SlideBreakBlot extends BlockEmbed {
+                    static create() {
+                        let node = super.create();
+                        node.setAttribute('contenteditable', false);
+                        node.innerHTML = '<span>— Slide Break —</span>';
+                        return node;
+                    }
+                }
+                SlideBreakBlot.blotName = 'slideBreak';
+                SlideBreakBlot.tagName = 'div';
+                SlideBreakBlot.className = 'slide-break';
+                Quill.register(SlideBreakBlot);
+
                 quill = new Quill(`#${containerId}`, {
                     theme: 'snow',
                     modules: {
@@ -981,6 +1041,15 @@
                 }
             }
 
+            function insertSlideBreak() {
+                if (!quill) return;
+                const selection = quill.getSelection();
+                const index = selection ? selection.index : quill.getLength();
+                quill.insertEmbed(index, 'slideBreak', true);
+                quill.setSelection(index + 1);
+                console.log('Slide break inserted');
+            }
+
             function focus() {
                 if (quill) quill.focus();
             }
@@ -989,7 +1058,7 @@
                 if (quill) quill.on('text-change', callback);
             }
 
-            return { init, setContent, getContent, clear, applyFormat, setFontSize, setColor, focus, onChange };
+            return { init, setContent, getContent, clear, applyFormat, setFontSize, setColor, insertSlideBreak, focus, onChange };
         })();
 
         // ===========================================================================================
@@ -1090,6 +1159,11 @@
                 document.getElementById('text-color-picker').addEventListener('change', (e) => {
                     EditorManager.setColor(e.target.value);
                     debounceSlidePreview(); // Update slides when color changes
+                });
+
+                document.getElementById('insert-slide-break-btn').addEventListener('click', () => {
+                    EditorManager.insertSlideBreak();
+                    debounceSlidePreview(); // Update slides when break is inserted
                 });
 
                 document.getElementById('doc-name').addEventListener('change', (e) => {
@@ -1438,8 +1512,20 @@
 
             function openSlidePreviewModal() {
                 if (allSlides.length === 0) return;
-                currentSlideIndex = 0;
-                showSlideInModal(0);
+                
+                // Start at the first slide of the active section
+                const activeSectionId = SectionManager.currentSectionId;
+                let startIndex = 0;
+                
+                if (activeSectionId) {
+                    const firstSlideOfSection = allSlides.findIndex(slide => slide.sectionId === activeSectionId);
+                    if (firstSlideOfSection !== -1) {
+                        startIndex = firstSlideOfSection;
+                    }
+                }
+                
+                currentSlideIndex = startIndex;
+                showSlideInModal(startIndex);
                 document.getElementById('slide-preview-modal').style.display = 'flex';
             }
 

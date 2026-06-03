@@ -468,6 +468,37 @@ body {
     padding: 2rem;
 }
 
+/* Slide Break */
+.slide-break {
+    margin: 1.5rem 0;
+    padding: 0.75rem 0;
+    border: none;
+    border-top: 2px dashed var(--primary-color);
+    border-bottom: 2px dashed var(--primary-color);
+    background: linear-gradient(to right, rgba(68, 114, 196, 0.05), rgba(68, 114, 196, 0.1), rgba(68, 114, 196, 0.05));
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.slide-break span {
+    display: inline-block;
+    padding: 0.25rem 1rem;
+    background: white;
+    color: var(--primary-color);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border: 1px solid var(--primary-color);
+    border-radius: 3px;
+}
+
+.slide-break:hover {
+    background: linear-gradient(to right, rgba(68, 114, 196, 0.1), rgba(68, 114, 196, 0.15), rgba(68, 114, 196, 0.1));
+    border-color: var(--primary-color);
+}
+
 /* Slide Preview */
 .slide-preview {
     flex: 1;
