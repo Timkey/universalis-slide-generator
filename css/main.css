@@ -850,3 +850,235 @@ body {
         display: none;
     }
 }
+/* ============================================== */
+/* PERSONA STYLING */
+/* ============================================== */
+
+/* Persona text highlighting in editor */
+.persona-text {
+    padding: 2px 0;
+    border-radius: 2px;
+}
+
+/* Persona panel */
+.persona-panel {
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    max-height: 450px;
+    overflow-y: auto;
+}
+
+.persona-panel-header {
+    padding: 0.75rem 1rem;
+    background: var(--bg-primary);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.persona-panel-header h3 {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.persona-list {
+    padding: 0.5rem;
+}
+
+.persona-item {
+    background: white;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.persona-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.25rem;
+}
+
+.persona-name {
+    font-weight: 600;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.persona-color-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,0,0,0.2);
+}
+
+.persona-segment {
+    background: var(--bg-secondary);
+    padding: 0.25rem 0.5rem;
+    margin: 0.25rem 0;
+    border-radius: 3px;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.persona-segment:hover {
+    background: var(--bg-hover);
+}
+
+.persona-segment-content {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    overflow: hidden;
+}
+
+.persona-segment-select {
+    padding: 0.15rem 0.25rem;
+    font-size: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 3px;
+    background: white;
+    cursor: pointer;
+    min-width: 80px;
+    max-width: 100px;
+}
+
+.persona-segment-select:hover {
+    border-color: var(--primary-color);
+}
+
+.persona-segment-select:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+}
+
+.persona-segment-text {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.persona-segment-remove {
+    background: none;
+    border: none;
+    color: var(--error-color);
+    cursor: pointer;
+    padding: 0 0.25rem;
+    font-size: 1rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.persona-segment-remove:hover {
+    color: darkred;
+}
+
+/* Persona modal tabs */
+.persona-tabs {
+    display: flex;
+    border-bottom: 2px solid var(--border-color);
+    margin-bottom: 1rem;
+}
+
+.persona-tab {
+    flex: 1;
+    padding: 0.75rem 1rem;
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--text-muted);
+    transition: all 0.2s;
+}
+
+.persona-tab:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+}
+
+.persona-tab.active {
+    color: var(--primary-color);
+    border-bottom-color: var(--primary-color);
+}
+
+.persona-tab-content {
+    display: none;
+}
+
+.persona-tab-content.active {
+    display: block;
+}
+
+/* Global persona list */
+.global-persona-list,
+.document-persona-list {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.global-persona-row,
+.document-persona-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: white;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    margin-bottom: 0.5rem;
+}
+
+.persona-config-name {
+    flex: 1;
+    padding: 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-size: 0.9rem;
+}
+
+.persona-config-color {
+    width: 50px;
+    height: 35px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.persona-config-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.persona-config-delete {
+    padding: 0.5rem 0.75rem;
+    background: var(--error-color);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.persona-config-delete:hover {
+    background: darkred;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 2rem;
+    color: var(--text-muted);
+    font-style: italic;
+}

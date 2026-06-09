@@ -77,6 +77,12 @@
                         <button class="color-quick-btn" data-color="#000000" title="Black" style="background: #000000;"></button>
                         <button class="color-quick-btn" data-color="#FFFFC8" title="Light Yellow (Background)" style="background: #FFFFC8; border-color: #999;"></button>
                         <span class="separator">|</span>
+                        <label>Persona:</label>
+                        <select id="persona-selector">
+                            <option value="">None</option>
+                        </select>
+                        <button id="manage-personas-btn" class="btn btn-small" title="Manage Personas">⚙️</button>
+                        <span class="separator">|</span>
                         <button id="insert-slide-break-btn" class="btn btn-secondary" title="Insert slide break">📄 Break</button>
                     </div>
                 </div>
@@ -91,6 +97,17 @@
                     <h2>Slide Preview</h2>
                     <span id="slide-count" class="badge">0 slides</span>
                 </div>
+                
+                <!-- Persona Panel for Current Section -->
+                <div id="persona-panel" class="persona-panel" style="display: none;">
+                    <div class="persona-panel-header">
+                        <h3>📋 Personas in This Section</h3>
+                    </div>
+                    <div id="persona-list" class="persona-list">
+                        <!-- Persona assignments will be listed here -->
+                    </div>
+                </div>
+                
                 <div class="slide-preview">
                     <div class="preview-placeholder" id="preview-summary">
                         <p>Add content to see slides</p>
@@ -218,6 +235,46 @@
             <div class="modal-footer">
                 <button id="new-doc-btn" class="btn btn-primary">New Document</button>
                 <button id="load-modal-cancel" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Persona Configuration Modal -->
+    <div id="persona-modal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 800px;">
+            <div class="modal-header">
+                <h3>Manage Personas</h3>
+                <button class="modal-close-persona">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Tabs -->
+                <div class="persona-tabs">
+                    <button class="persona-tab active" data-tab="global">Global Personas</button>
+                    <button class="persona-tab" data-tab="document">Document Colors</button>
+                </div>
+                
+                <!-- Global Personas Tab -->
+                <div id="global-personas-tab" class="persona-tab-content active">
+                    <div style="margin-bottom: 1rem;">
+                        <button id="add-persona-btn" class="btn btn-primary btn-sm">+ Add Persona</button>
+                    </div>
+                    <div id="global-persona-list" class="global-persona-list">
+                        <!-- Global personas will be listed here -->
+                    </div>
+                </div>
+                
+                <!-- Document Color Overrides Tab -->
+                <div id="document-personas-tab" class="persona-tab-content" style="display: none;">
+                    <p style="color: var(--text-muted); margin-bottom: 1rem;">
+                        Customize persona colors for this document. Changes only affect this presentation.
+                    </p>
+                    <div id="document-persona-list" class="document-persona-list">
+                        <!-- Document-specific color overrides will be listed here -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="persona-modal-close" class="btn btn-primary">Done</button>
             </div>
         </div>
     </div>
@@ -535,11 +592,26 @@
                     
                     console.log(`Section "${section.title}" -> ${sectionSlides.length} slide(s)`);
 
-                    // Convert to full slide objects with continuation markers
+                    // Convert to full slide objects with continuation markers and persona tracking
+                    let previousSlidePersonaId = null;
                     sectionSlides.forEach((slideData, slideIndexInSection) => {
                         const isMultipart = sectionSlides.length > 1;
                         const partNumber = slideIndexInSection + 1;
                         const totalParts = sectionSlides.length;
+
+                        // Track persona from previous slide
+                        let continuingPersonaId = null;
+                        if (slideIndexInSection > 0 && previousSlidePersonaId) {
+                            // Check if first block has same persona
+                            const firstBlock = slideData.content[0];
+                            if (firstBlock && firstBlock.personaId === previousSlidePersonaId) {
+                                continuingPersonaId = previousSlidePersonaId;
+                            }
+                        }
+                        
+                        // Track last persona of this slide for next iteration
+                        const lastBlock = slideData.content[slideData.content.length - 1];
+                        previousSlidePersonaId = lastBlock ? lastBlock.personaId : null;
 
                         let titleText = section.heading || section.title;
                         let titleSuffix = '';
@@ -586,6 +658,9 @@
                                 hasNext: slideIndexInSection < sectionSlides.length - 1
                             },
                             
+                            // Persona continuation tracking
+                            continuingPersonaId: continuingPersonaId,
+                            
                             // Metadata
                             overflow: false,
                             estimatedHeight: slideData.height,
@@ -626,7 +701,8 @@
                                         fontFamily: firstSeg.fontFamily,
                                         color: firstSeg.color,
                                         bold: firstSeg.bold,
-                                        italic: firstSeg.italic
+                                        italic: firstSeg.italic,
+                                        personaId: firstSeg.personaId || null
                                     });
                                 }
                                 currentLine = [];
@@ -661,7 +737,8 @@
                                 color: attrs.color || '#333333',
                                 bold: attrs.bold || type === 'heading',
                                 italic: attrs.italic || false,
-                                type: type
+                                type: type,
+                                personaId: attrs.persona || null
                             };
                             
                             // Split by newlines to handle multi-line inserts
@@ -681,15 +758,41 @@
                                             fontFamily: firstSeg.fontFamily,
                                             color: firstSeg.color,
                                             bold: firstSeg.bold,
-                                            italic: firstSeg.italic
+                                            italic: firstSeg.italic,
+                                            personaId: firstSeg.personaId || null
                                         });
-                                        console.log(`Parsed block: "${combinedText.trim().substring(0, 30)}..." - fontSize: ${firstSeg.fontSize}px, color: ${firstSeg.color}`);
+                                        console.log(`Parsed block: "${combinedText.trim().substring(0, 30)}..." - fontSize: ${firstSeg.fontSize}px, color: ${firstSeg.color}, persona: ${firstSeg.personaId || 'none'}`);
                                     }
                                     currentLine = [];
                                     currentLineType = null;
                                 }
                                 
                                 if (lineText || lineIndex === 0) {
+                                    // Check if we need to split due to persona change
+                                    if (currentLine.length > 0) {
+                                        const lastSeg = currentLine[currentLine.length - 1];
+                                        // Split if persona changes (including null to non-null or vice versa)
+                                        if (lastSeg.personaId !== textSegment.personaId) {
+                                            // Save accumulated segments as a block
+                                            const combinedText = currentLine.map(seg => seg.text).join('');
+                                            if (combinedText.trim()) {
+                                                const firstSeg = currentLine[0];
+                                                blocks.push({
+                                                    type: firstSeg.type,
+                                                    text: combinedText.trim(),
+                                                    fontSize: firstSeg.fontSize,
+                                                    fontFamily: firstSeg.fontFamily,
+                                                    color: firstSeg.color,
+                                                    bold: firstSeg.bold,
+                                                    italic: firstSeg.italic,
+                                                    personaId: firstSeg.personaId || null
+                                                });
+                                                console.log(`Parsed block (persona split): "${combinedText.trim().substring(0, 30)}..." - fontSize: ${firstSeg.fontSize}px, persona: ${firstSeg.personaId || 'none'}`);
+                                            }
+                                            currentLine = [];
+                                        }
+                                    }
+                                    
                                     // Add text to current line
                                     currentLine.push({
                                         text: lineText,
@@ -698,7 +801,8 @@
                                         color: attrs.color || '#333333',
                                         bold: attrs.bold || type === 'heading',
                                         italic: attrs.italic || false,
-                                        type: type
+                                        type: type,
+                                        personaId: attrs.persona || null
                                     });
                                     currentLineType = type;
                                 }
@@ -718,9 +822,10 @@
                                 fontFamily: firstSeg.fontFamily,
                                 color: firstSeg.color,
                                 bold: firstSeg.bold,
-                                italic: firstSeg.italic
+                                italic: firstSeg.italic,
+                                personaId: firstSeg.personaId || null
                             });
-                            console.log(`Parsed block: "${combinedText.trim().substring(0, 30)}..." - fontSize: ${firstSeg.fontSize}px, color: ${firstSeg.color}`);
+                            console.log(`Parsed block: "${combinedText.trim().substring(0, 30)}..." - fontSize: ${firstSeg.fontSize}px, color: ${firstSeg.color}, persona: ${firstSeg.personaId || 'none'}`);
                         }
                     }
 
@@ -744,7 +849,7 @@
         // ===========================================================================================
         const Storage = (function() {
             const DB_NAME = 'CrossFormatDB';
-            const DB_VERSION = 1;
+            const DB_VERSION = 3; // Updated for persona support
             const STORE_NAME = 'documents';
             let db = null;
 
@@ -759,11 +864,17 @@
                     };
                     request.onupgradeneeded = (event) => {
                         const database = event.target.result;
+                        // Create documents store
                         if (!database.objectStoreNames.contains(STORE_NAME)) {
                             const objectStore = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
                             objectStore.createIndex('name', 'name', { unique: false });
                             objectStore.createIndex('modified', 'modified', { unique: false });
-                            console.log('Object store created');
+                            console.log('Documents object store created');
+                        }
+                        // Create global personas store
+                        if (!database.objectStoreNames.contains('globalPersonas')) {
+                            database.createObjectStore('globalPersonas', { keyPath: 'id' });
+                            console.log('Personas object store created');
                         }
                     };
                 });
@@ -780,6 +891,7 @@
                     sections: document.sections || [],
                     defaultTemplate: document.defaultTemplate || 'title-content',
                     slideTemplates: document.slideTemplates || {},
+                    personaColorOverrides: document.personaColorOverrides || {},
                     settings: document.settings || {
                         aspectRatio: '16:9',
                         duplicateHeadings: true,
@@ -838,6 +950,105 @@
             }
 
             return { init, saveDocument, loadDocument, getAllDocuments };
+        })();
+
+        // ===========================================================================================
+        // GLOBAL PERSONA STORAGE MODULE
+        // ===========================================================================================
+        const PersonaStorage = (function() {
+            const DB_NAME = 'CrossFormatDB';
+            const DB_VERSION = 3; // Same as Storage module
+            const PERSONA_STORE = 'globalPersonas';
+            let db = null;
+
+            // Default personas
+            const DEFAULT_PERSONAS = [
+                { id: 'priest', name: 'Priest', defaultColor: '#8B0000' },
+                { id: 'congregation', name: 'Congregation', defaultColor: '#0000FF' },
+                { id: 'reader', name: 'Reader', defaultColor: '#006400' },
+                { id: 'lector', name: 'Lector', defaultColor: '#8B008B' },
+                { id: 'all', name: 'All', defaultColor: '#000000' }
+            ];
+
+            async function init() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open(DB_NAME, DB_VERSION);
+                    request.onerror = () => reject(new Error('Failed to open persona database'));
+                    request.onsuccess = async (event) => {
+                        db = event.target.result;
+                        console.log('Persona database connection established');
+                        
+                        // Verify the store exists
+                        if (!db.objectStoreNames.contains(PERSONA_STORE)) {
+                            reject(new Error('Persona store not found - database may need to be recreated'));
+                            return;
+                        }
+                        
+                        // Initialize default personas if none exist
+                        try {
+                            const personas = await getAllPersonas();
+                            if (personas.length === 0) {
+                                console.log('Initializing default personas...');
+                                for (const persona of DEFAULT_PERSONAS) {
+                                    await savePersona(persona);
+                                }
+                            }
+                            resolve();
+                        } catch (error) {
+                            reject(error);
+                        }
+                    };
+                    // Note: Storage module already handles onupgradeneeded and creates both stores
+                });
+            }
+
+            async function savePersona(persona) {
+                if (!db) throw new Error('Persona database not initialized');
+                return new Promise((resolve, reject) => {
+                    const transaction = db.transaction([PERSONA_STORE], 'readwrite');
+                    const objectStore = transaction.objectStore(PERSONA_STORE);
+                    const request = objectStore.put(persona);
+                    request.onsuccess = () => {
+                        console.log('Persona saved:', persona.id);
+                        resolve(persona.id);
+                    };
+                    request.onerror = () => reject(new Error('Failed to save persona'));
+                });
+            }
+
+            async function getAllPersonas() {
+                if (!db) throw new Error('Persona database not initialized');
+                return new Promise((resolve, reject) => {
+                    const transaction = db.transaction([PERSONA_STORE], 'readonly');
+                    const objectStore = transaction.objectStore(PERSONA_STORE);
+                    const request = objectStore.getAll();
+                    request.onsuccess = (event) => {
+                        const personas = event.target.result || [];
+                        resolve(personas);
+                    };
+                    request.onerror = () => reject(new Error('Failed to load personas'));
+                });
+            }
+
+            async function deletePersona(id) {
+                if (!db) throw new Error('Persona database not initialized');
+                return new Promise((resolve, reject) => {
+                    const transaction = db.transaction([PERSONA_STORE], 'readwrite');
+                    const objectStore = transaction.objectStore(PERSONA_STORE);
+                    const request = objectStore.delete(id);
+                    request.onsuccess = () => {
+                        console.log('Persona deleted:', id);
+                        resolve();
+                    };
+                    request.onerror = () => reject(new Error('Failed to delete persona'));
+                });
+            }
+
+            function generateId(name) {
+                return name.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') + '_' + Date.now();
+            }
+
+            return { init, savePersona, getAllPersonas, deletePersona, generateId };
         })();
 
         // ===========================================================================================
@@ -977,6 +1188,24 @@
                 SizeStyle.whitelist = ['10px', '12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px', '40px', '48px'];
                 Quill.register(SizeStyle, true);
 
+                // Register custom persona inline format
+                const Inline = Quill.import('blots/inline');
+                class PersonaBlot extends Inline {
+                    static create(personaId) {
+                        let node = super.create();
+                        node.setAttribute('data-persona-id', personaId);
+                        return node;
+                    }
+
+                    static formats(node) {
+                        return node.getAttribute('data-persona-id');
+                    }
+                }
+                PersonaBlot.blotName = 'persona';
+                PersonaBlot.tagName = 'span';
+                PersonaBlot.className = 'persona-text';
+                Quill.register(PersonaBlot);
+
                 // Register custom slide break blot
                 const BlockEmbed = Quill.import('blots/block/embed');
                 class SlideBreakBlot extends BlockEmbed {
@@ -1085,6 +1314,150 @@
         })();
 
         // ===========================================================================================
+        // PERSONA MANAGER MODULE
+        // ===========================================================================================
+        const PersonaManager = (function() {
+            let quill = null;
+            let globalPersonas = [];
+            let documentColorOverrides = {};
+
+            function init(quillInstance) {
+                quill = quillInstance;
+            }
+
+            async function loadGlobalPersonas() {
+                globalPersonas = await PersonaStorage.getAllPersonas();
+                updatePersonaDropdown();
+            }
+
+            function setDocumentOverrides(overrides) {
+                documentColorOverrides = overrides || {};
+            }
+
+            function getDocumentOverrides() {
+                return documentColorOverrides;
+            }
+
+            function getPersonaColor(personaId) {
+                // Check document override first, then fall back to global default
+                if (documentColorOverrides[personaId]) {
+                    return documentColorOverrides[personaId];
+                }
+                const persona = globalPersonas.find(p => p.id === personaId);
+                return persona ? persona.defaultColor : '#000000';
+            }
+
+            function getPersonaName(personaId) {
+                const persona = globalPersonas.find(p => p.id === personaId);
+                return persona ? persona.name : personaId;
+            }
+
+            function updatePersonaDropdown() {
+                const dropdown = document.getElementById('persona-selector');
+                if (!dropdown) return;
+
+                // Clear existing options except "None"
+                dropdown.innerHTML = '<option value="">None</option>';
+
+                // Add all global personas
+                globalPersonas.forEach(persona => {
+                    const option = document.createElement('option');
+                    option.value = persona.id;
+                    option.textContent = persona.name;
+                    dropdown.appendChild(option);
+                });
+            }
+
+            function applyPersona(personaId) {
+                if (!quill) return;
+                const selection = quill.getSelection();
+                if (!selection || selection.length === 0) {
+                    alert('Please select text first');
+                    return;
+                }
+
+                if (personaId === '') {
+                    // Remove persona
+                    quill.formatText(selection.index, selection.length, 'persona', false);
+                } else {
+                    // Apply persona
+                    quill.formatText(selection.index, selection.length, 'persona', personaId);
+                }
+            }
+
+            function getPersonasInContent(delta) {
+                const personas = [];
+                const personaMap = new Map();
+
+                if (!delta || !delta.ops) return [];
+
+                let currentIndex = 0;
+                delta.ops.forEach(op => {
+                    if (op.insert && typeof op.insert === 'string') {
+                        const text = op.insert;
+                        const personaId = op.attributes && op.attributes.persona;
+
+                        if (personaId) {
+                            if (!personaMap.has(personaId)) {
+                                personaMap.set(personaId, []);
+                            }
+                            personaMap.get(personaId).push({
+                                text: text,
+                                index: currentIndex,
+                                length: text.length
+                            });
+                        }
+                        currentIndex += text.length;
+                    } else if (op.insert) {
+                        currentIndex += 1;
+                    }
+                });
+
+                // Convert map to array format
+                personaMap.forEach((segments, personaId) => {
+                    const persona = globalPersonas.find(p => p.id === personaId);
+                    personas.push({
+                        personaId,
+                        personaName: persona ? persona.name : personaId,
+                        color: getPersonaColor(personaId),
+                        segments
+                    });
+                });
+
+                return personas;
+            }
+
+            function removePersonaSegment(index, length) {
+                if (!quill) return;
+                quill.formatText(index, length, 'persona', false);
+            }
+
+            function changePersonaSegment(index, length, newPersonaId) {
+                if (!quill) return;
+                quill.formatText(index, length, 'persona', newPersonaId);
+            }
+
+            function getAllPersonas() {
+                return globalPersonas;
+            }
+
+            return {
+                init,
+                loadGlobalPersonas,
+                setDocumentOverrides,
+                getDocumentOverrides,
+                getPersonaColor,
+                getPersonaName,
+                updatePersonaDropdown,
+                applyPersona,
+                getPersonasInContent,
+                removePersonaSegment,
+                changePersonaSegment,
+                getAllPersonas
+            };
+        })();
+
+        // ===========================================================================================
         // MAIN APP
         // ===========================================================================================
         const CrossFormatApp = (function() {
@@ -1109,9 +1482,13 @@
                 console.log('Initializing CrossFormat...');
                 try {
                     await Storage.init();
-                    EditorManager.init('editor-container');
+                    await PersonaStorage.init();
+                    const quillInstance = EditorManager.init('editor-container');
+                    PersonaManager.init(quillInstance);
+                    await PersonaManager.loadGlobalPersonas();
                     setupEventListeners();
                     setupSectionListeners();
+                    setupPersonaListeners();
                     setupAutoSave();
                     
                     // Try to auto-load last active document
@@ -1272,6 +1649,44 @@
                 SectionManager.on('sectionSelected', (section) => onSectionSelected(section));
             }
 
+            function setupPersonaListeners() {
+                // Persona dropdown - apply to selected text
+                document.getElementById('persona-selector').addEventListener('change', (e) => {
+                    const personaId = e.target.value;
+                    PersonaManager.applyPersona(personaId);
+                    // Reset dropdown to None
+                    e.target.value = '';
+                    updatePersonaPanel();
+                    debounceSlidePreview();
+                });
+
+                // Manage personas button - open config modal
+                document.getElementById('manage-personas-btn').addEventListener('click', () => {
+                    showPersonaModal();
+                });
+
+                // Persona modal close buttons
+                document.querySelector('.modal-close-persona').addEventListener('click', () => {
+                    hidePersonaModal();
+                });
+                document.getElementById('persona-modal-close').addEventListener('click', () => {
+                    hidePersonaModal();
+                });
+
+                // Persona tabs
+                document.querySelectorAll('.persona-tab').forEach(tab => {
+                    tab.addEventListener('click', (e) => {
+                        const tabName = e.target.dataset.tab;
+                        switchPersonaTab(tabName);
+                    });
+                });
+
+                // Add persona button
+                document.getElementById('add-persona-btn').addEventListener('click', () => {
+                    addNewPersona();
+                });
+            }
+
             function setupAutoSave() {
                 autoSaveInterval = setInterval(() => {
                     if (currentDocumentId) saveDocument(true);
@@ -1283,6 +1698,7 @@
                 if (currentSection) {
                     SectionManager.updateSectionContent(currentSection.id, EditorManager.getContent());
                 }
+                updatePersonaPanel();
                 debounceSlidePreview(); // Debounced to avoid excessive recalculations
             }
 
@@ -1405,6 +1821,244 @@
                 }
             }
 
+            // ===== Persona UI Functions =====
+
+            function updatePersonaPanel() {
+                const currentSection = SectionManager.getCurrentSection();
+                const panel = document.getElementById('persona-panel');
+                const personaList = document.getElementById('persona-list');
+
+                if (!currentSection) {
+                    panel.style.display = 'none';
+                    return;
+                }
+
+                const personas = PersonaManager.getPersonasInContent(currentSection.content);
+
+                if (personas.length === 0) {
+                    panel.style.display = 'none';
+                    return;
+                }
+
+                // Update persona text highlighting styles
+                updatePersonaStyles(personas);
+
+                // Get all available personas for the dropdown
+                const allPersonas = PersonaManager.getAllPersonas();
+
+                panel.style.display = 'block';
+                personaList.innerHTML = personas.map(p => `
+                    <div class="persona-item">
+                        <div class="persona-item-header">
+                            <div class="persona-name">
+                                <span class="persona-color-dot" style="background: ${p.color};"></span>
+                                ${escapeHtml(p.personaName)}
+                            </div>
+                        </div>
+                        ${p.segments.map(seg => `
+                            <div class="persona-segment" data-index="${seg.index}" data-length="${seg.length}">
+                                <div class="persona-segment-content">
+                                    <select class="persona-segment-select" onchange="window.appChangePersonaSegment(${seg.index}, ${seg.length}, this.value)" title="Change persona">
+                                        ${allPersonas.map(ap => `
+                                            <option value="${ap.id}" ${ap.id === p.personaId ? 'selected' : ''}>
+                                                ${escapeHtml(ap.name)}
+                                            </option>
+                                        `).join('')}
+                                    </select>
+                                    <span class="persona-segment-text">${escapeHtml(seg.text.substring(0, 50))}${seg.text.length > 50 ? '...' : ''}</span>
+                                </div>
+                                <button class="persona-segment-remove" onclick="window.appRemovePersonaSegment(${seg.index}, ${seg.length})" title="Remove persona">×</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                `).join('');
+
+                // Add click listeners to scroll to text
+                personaList.querySelectorAll('.persona-segment').forEach(seg => {
+                    seg.addEventListener('click', (e) => {
+                        if (e.target.classList.contains('persona-segment-remove')) return;
+                        if (e.target.classList.contains('persona-segment-select')) return;
+                        const index = parseInt(seg.dataset.index);
+                        // Could add scroll to position functionality here
+                        EditorManager.focus();
+                    });
+                });
+            }
+
+            function updatePersonaStyles(personas) {
+                // Create or update style element for persona highlighting
+                let styleEl = document.getElementById('persona-dynamic-styles');
+                if (!styleEl) {
+                    styleEl = document.createElement('style');
+                    styleEl.id = 'persona-dynamic-styles';
+                    document.head.appendChild(styleEl);
+                }
+
+                // Generate CSS for each persona
+                const styles = personas.map(p => {
+                    const rgba = hexToRgba(p.color, 0.15);
+                    return `.persona-text[data-persona-id="${p.personaId}"] { background-color: ${rgba}; }`;
+                }).join('\n');
+
+                styleEl.textContent = styles;
+            }
+
+            function hexToRgba(hex, alpha) {
+                const r = parseInt(hex.slice(1, 3), 16);
+                const g = parseInt(hex.slice(3, 5), 16);
+                const b = parseInt(hex.slice(5, 7), 16);
+                return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            }
+
+            window.appRemovePersonaSegment = function(index, length) {
+                PersonaManager.removePersonaSegment(index, length);
+                updatePersonaPanel();
+                debounceSlidePreview();
+            };
+
+            window.appChangePersonaSegment = function(index, length, newPersonaId) {
+                PersonaManager.changePersonaSegment(index, length, newPersonaId);
+                updatePersonaPanel();
+                debounceSlidePreview();
+            };
+
+            function showPersonaModal() {
+                const modal = document.getElementById('persona-modal');
+                modal.style.display = 'flex';
+                renderGlobalPersonas();
+                renderDocumentPersonas();
+            }
+
+            function hidePersonaModal() {
+                document.getElementById('persona-modal').style.display = 'none';
+                PersonaManager.loadGlobalPersonas(); // Refresh dropdown
+            }
+
+            function switchPersonaTab(tabName) {
+                document.querySelectorAll('.persona-tab').forEach(tab => {
+                    tab.classList.remove('active');
+                });
+                document.querySelectorAll('.persona-tab-content').forEach(content => {
+                    content.classList.remove('active');
+                    content.style.display = 'none';
+                });
+
+                const activeTab = document.querySelector(`.persona-tab[data-tab="${tabName}"]`);
+                const activeContent = document.getElementById(`${tabName}-personas-tab`);
+                
+                if (activeTab) activeTab.classList.add('active');
+                if (activeContent) {
+                    activeContent.classList.add('active');
+                    activeContent.style.display = 'block';
+                }
+            }
+
+            async function renderGlobalPersonas() {
+                const personas = await PersonaStorage.getAllPersonas();
+                const list = document.getElementById('global-persona-list');
+
+                if (personas.length === 0) {
+                    list.innerHTML = '<div class="empty-state">No personas defined yet.</div>';
+                    return;
+                }
+
+                list.innerHTML = personas.map(p => `
+                    <div class="global-persona-row" data-persona-id="${p.id}">
+                        <input type="text" class="persona-config-name" value="${escapeHtml(p.name)}" 
+                               onchange="window.appUpdatePersonaName('${p.id}', this.value)">
+                        <input type="color" class="persona-config-color" value="${p.defaultColor}"
+                               onchange="window.appUpdatePersonaColor('${p.id}', this.value)">
+                        <div class="persona-config-actions">
+                            <button class="persona-config-delete" onclick="window.appDeletePersona('${p.id}')">Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            async function renderDocumentPersonas() {
+                const personas = await PersonaStorage.getAllPersonas();
+                const overrides = PersonaManager.getDocumentOverrides();
+                const list = document.getElementById('document-persona-list');
+
+                if (personas.length === 0) {
+                    list.innerHTML = '<div class="empty-state">No personas available.</div>';
+                    return;
+                }
+
+                list.innerHTML = personas.map(p => {
+                    const overrideColor = overrides[p.id] || p.defaultColor;
+                    return `
+                        <div class="document-persona-row" data-persona-id="${p.id}">
+                            <div style="flex: 1;">${escapeHtml(p.name)}</div>
+                            <input type="color" class="persona-config-color" value="${overrideColor}"
+                                   onchange="window.appUpdateDocumentColor('${p.id}', this.value)">
+                            <small style="color: var(--text-muted);">Default: <span style="color: ${p.defaultColor};">●</span></small>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            async function addNewPersona() {
+                const name = prompt('Enter persona name:');
+                if (!name || !name.trim()) return;
+
+                const color = '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0');
+                const id = PersonaStorage.generateId(name);
+
+                await PersonaStorage.savePersona({
+                    id,
+                    name: name.trim(),
+                    defaultColor: color
+                });
+
+                await PersonaManager.loadGlobalPersonas();
+                renderGlobalPersonas();
+            }
+
+            window.appUpdatePersonaName = async function(id, name) {
+                const personas = await PersonaStorage.getAllPersonas();
+                const persona = personas.find(p => p.id === id);
+                if (persona) {
+                    persona.name = name;
+                    await PersonaStorage.savePersona(persona);
+                    await PersonaManager.loadGlobalPersonas();
+                    updatePersonaPanel();
+                }
+            };
+
+            window.appUpdatePersonaColor = async function(id, color) {
+                const personas = await PersonaStorage.getAllPersonas();
+                const persona = personas.find(p => p.id === id);
+                if (persona) {
+                    persona.defaultColor = color;
+                    await PersonaStorage.savePersona(persona);
+                    await PersonaManager.loadGlobalPersonas();
+                    updatePersonaPanel();
+                    debounceSlidePreview();
+                }
+            };
+
+            window.appDeletePersona = async function(id) {
+                if (!confirm('Delete this persona? This will remove it from all documents.')) return;
+                await PersonaStorage.deletePersona(id);
+                await PersonaManager.loadGlobalPersonas();
+                renderGlobalPersonas();
+                updatePersonaPanel();
+                debounceSlidePreview();
+            };
+
+            window.appUpdateDocumentColor = function(personaId, color) {
+                const overrides = PersonaManager.getDocumentOverrides();
+                overrides[personaId] = color;
+                PersonaManager.setDocumentOverrides(overrides);
+                updatePersonaPanel();
+                debounceSlidePreview();
+                // Auto-save
+                if (currentDocumentId) {
+                    saveDocument(true);
+                }
+            };
+
             async function saveDocument(silent = false) {
                 try {
                     const currentSection = SectionManager.getCurrentSection();
@@ -1416,7 +2070,8 @@
                         id: currentDocumentId,
                         name: currentDocumentName,
                         presentationDate: currentPresentationDate,
-                        sections: SectionManager.getAllSections()
+                        sections: SectionManager.getAllSections(),
+                        personaColorOverrides: PersonaManager.getDocumentOverrides()
                     };
 
                     currentDocumentId = await Storage.saveDocument(doc);
@@ -1485,6 +2140,9 @@
                     document.getElementById('doc-name').value = doc.name;
                     document.getElementById('presentation-date').value = currentPresentationDate;
 
+                    // Load persona color overrides
+                    PersonaManager.setDocumentOverrides(doc.personaColorOverrides || {});
+
                     SectionManager.loadSections(doc.sections || []);
                     const sections = SectionManager.getAllSections();
                     if (sections.length > 0) {
@@ -1495,6 +2153,7 @@
                     localStorage.setItem('lastActiveDocumentId', doc.id);
 
                     renderSections();
+                    updatePersonaPanel();
                     console.log('Document loaded:', doc.id);
                 } catch (error) {
                     console.error('Load error:', error);
@@ -1517,7 +2176,8 @@
                         document: {
                             name: currentDocumentName,
                             presentationDate: currentPresentationDate,
-                            sections: SectionManager.getAllSections()
+                            sections: SectionManager.getAllSections(),
+                            personaColorOverrides: PersonaManager.getDocumentOverrides()
                         }
                     };
 
@@ -1568,6 +2228,9 @@
                     document.getElementById('doc-name').value = currentDocumentName;
                     document.getElementById('presentation-date').value = currentPresentationDate;
 
+                    // Load persona color overrides
+                    PersonaManager.setDocumentOverrides(importData.document.personaColorOverrides || {});
+
                     SectionManager.loadSections(importData.document.sections);
                     const sections = SectionManager.getAllSections();
                     if (sections.length > 0) {
@@ -1575,6 +2238,7 @@
                     }
 
                     renderSections();
+                    updatePersonaPanel();
                     
                     // Auto-save the imported document
                     await saveDocument(true);
@@ -1760,16 +2424,47 @@
             }
 
             function formatContentAsHtml(slide) {
-                return slide.content.map(block => {
+                let html = '';
+                let currentPersonaId = slide.continuingPersonaId || null;
+                
+                slide.content.forEach((block, idx) => {
+                    let personaPrefix = '';
+                    
+                    // Check if we need to add persona label
+                    // 1. First block with continuing persona (only if block has same or no persona)
+                    if (idx === 0 && slide.continuingPersonaId) {
+                        if (!block.personaId || block.personaId === slide.continuingPersonaId) {
+                            const personaColor = PersonaManager.getPersonaColor(slide.continuingPersonaId);
+                            const personaName = PersonaManager.getPersonaName(slide.continuingPersonaId);
+                            const personaLabelSize = block.fontSize * 0.9;
+                            personaPrefix = `<span style="color: ${personaColor}; font-weight: bold; font-size: ${personaLabelSize}px;">${escapeHtml(personaName)}: </span>`;
+                        }
+                    }
+                    
+                    // 2. Persona changed
+                    if (block.personaId && block.personaId !== currentPersonaId) {
+                        const personaColor = PersonaManager.getPersonaColor(block.personaId);
+                        const personaName = PersonaManager.getPersonaName(block.personaId);
+                        const personaLabelSize = block.fontSize * 0.9;
+                        personaPrefix = `<span style="color: ${personaColor}; font-weight: bold; font-size: ${personaLabelSize}px;">${escapeHtml(personaName)}: </span>`;
+                        currentPersonaId = block.personaId;
+                    } else if (!block.personaId && currentPersonaId) {
+                        currentPersonaId = null;
+                    } else if (block.personaId && block.personaId === currentPersonaId) {
+                        currentPersonaId = block.personaId;
+                    }
+                    
                     const style = `font-family: ${block.fontFamily || 'Calibri'}; font-size: ${block.fontSize}px; color: ${block.color}; font-weight: ${block.bold ? 'bold' : 'normal'}; font-style: ${block.italic ? 'italic' : 'normal'}; margin: 0; line-height: 1.5;`;
-                    const text = escapeHtml(block.text);
+                    const text = personaPrefix + escapeHtml(block.text);
                     
                     if (block.type === 'bullet') {
-                        return `<p style="${style} margin-left: 12px;">• ${text}</p>`;
+                        html += `<p style="${style} margin-left: 12px;">• ${text}</p>`;
                     } else {
-                        return `<p style="${style}">${text}</p>`;
+                        html += `<p style="${style}">${text}</p>`;
                     }
-                }).join('');
+                });
+                
+                return html;
             }
 
             async function copyToClipboard(html, plainText) {
@@ -1835,8 +2530,54 @@
                         
                         // Combine all content blocks into ONE body text box
                         // Build text array with formatting for each paragraph
-                        const bodyText = slideData.content.map((block, idx) => {
-                            return {
+                        const bodyText = [];
+                        let currentPersonaId = slideData.continuingPersonaId || null;
+                        
+                        slideData.content.forEach((block, idx) => {
+                            let textToAdd = block.text;
+                            let needsPersonaPrefix = false;
+                            let personaColor = null;
+                            let personaName = null;
+                            
+                            // Check if we need persona label prefix
+                            // 1. First block with continuing persona (only if block has same or no persona)
+                            if (idx === 0 && slideData.continuingPersonaId) {
+                                if (!block.personaId || block.personaId === slideData.continuingPersonaId) {
+                                    needsPersonaPrefix = true;
+                                    personaColor = PersonaManager.getPersonaColor(slideData.continuingPersonaId);
+                                    personaName = PersonaManager.getPersonaName(slideData.continuingPersonaId);
+                                }
+                            }
+                            
+                            // 2. Persona changed
+                            if (block.personaId && block.personaId !== currentPersonaId) {
+                                needsPersonaPrefix = true;
+                                personaColor = PersonaManager.getPersonaColor(block.personaId);
+                                personaName = PersonaManager.getPersonaName(block.personaId);
+                                currentPersonaId = block.personaId;
+                            } else if (!block.personaId && currentPersonaId) {
+                                currentPersonaId = null;
+                            } else if (block.personaId && block.personaId === currentPersonaId) {
+                                currentPersonaId = block.personaId;
+                            }
+                            
+                            // If persona prefix needed, add it as inline formatted text
+                            if (needsPersonaPrefix) {
+                                // Add persona label inline
+                                bodyText.push({
+                                    text: personaName + ': ',
+                                    options: {
+                                        fontSize: block.fontSize * 0.9,
+                                        fontFace: block.fontFamily || 'Calibri',
+                                        color: personaColor.replace('#', ''),
+                                        bold: true,
+                                        breakLine: false
+                                    }
+                                });
+                            }
+                            
+                            // Add content block
+                            bodyText.push({
                                 text: block.text,
                                 options: {
                                     fontSize: block.fontSize,
@@ -1848,7 +2589,7 @@
                                     breakLine: idx < slideData.content.length - 1, // Break line except for last item
                                     paraSpaceAfter: 0 // No extra paragraph spacing
                                 }
-                            };
+                            });
                         });
                         
                         // Add single content text box with all body content
@@ -1909,7 +2650,7 @@
                         </div>
                         
                         <div class="slide-preview-content">
-                            ${slide.content.map((block, idx) => renderContentBlock(block, idx, slide.content.length, continuationInfo)).join('')}
+                            ${renderContentWithPersonas(slide.content, continuationInfo, slide.continuingPersonaId)}
                         </div>
                         
                         <div class="slide-preview-footer">
@@ -1919,7 +2660,54 @@
                 `;
             }
 
-            function renderContentBlock(block, index, totalBlocks, continuationInfo) {
+            function renderContentWithPersonas(contentBlocks, continuationInfo, continuingPersonaId) {
+                let html = '';
+                let currentPersonaId = continuingPersonaId || null;
+                
+                contentBlocks.forEach((block, idx) => {
+                    let personaPrefix = null;
+                    
+                    // Check if we need to add a persona label
+                    // 1. If this is the first block and a persona is continuing, add the label
+                    //    BUT only if the block itself has the same persona or no persona
+                    if (idx === 0 && continuingPersonaId) {
+                        // If first block has a different persona, don't show continuation label
+                        if (!block.personaId || block.personaId === continuingPersonaId) {
+                            const personaColor = PersonaManager.getPersonaColor(continuingPersonaId);
+                            const personaName = PersonaManager.getPersonaName(continuingPersonaId);
+                            personaPrefix = {
+                                text: `${personaName}:`,
+                                color: personaColor
+                            };
+                        }
+                        // If block has different persona, it will be handled by next condition
+                    }
+                    
+                    // 2. If persona changed or this is the first block with a persona
+                    if (block.personaId && block.personaId !== currentPersonaId) {
+                        const personaColor = PersonaManager.getPersonaColor(block.personaId);
+                        const personaName = PersonaManager.getPersonaName(block.personaId);
+                        personaPrefix = {
+                            text: `${personaName}:`,
+                            color: personaColor
+                        };
+                        currentPersonaId = block.personaId;
+                    } else if (!block.personaId && currentPersonaId) {
+                        // Persona ended
+                        currentPersonaId = null;
+                    } else if (block.personaId && block.personaId === currentPersonaId) {
+                        // Same persona continues, update currentPersonaId to ensure tracking
+                        currentPersonaId = block.personaId;
+                    }
+                    
+                    // Render the content block with optional persona prefix
+                    html += renderContentBlock(block, idx, contentBlocks.length, continuationInfo, personaPrefix);
+                });
+                
+                return html;
+            }
+
+            function renderContentBlock(block, index, totalBlocks, continuationInfo, personaPrefix = null) {
                 const originalSize = block.fontSize;
                 const fontSize = block.fontSize * fontScaleFactor; // Use calibration variable
                 const lineHeight = 1.5;
@@ -1952,19 +2740,28 @@
                     document.getElementById('debug-line-count').textContent = `Render H: ${renderedHeight.toFixed(0)}px`;
                 }
                 
-                // Add continuation dots
-                let text = escapeHtml(block.text);
+                // Build text content
+                let text = '';
                 const isFirst = index === 0;
                 const isLast = index === totalBlocks - 1;
                 
-                // Add ".." at the beginning if this slide continues from previous
-                if (isFirst && continuationInfo && continuationInfo.hasPrevious) {
-                    text = '<span style="color: #999;">.. </span>' + text;
+                // Add persona prefix if provided (inline, bold, colored)
+                if (personaPrefix) {
+                    const personaLabelSize = fontSize * 0.9;
+                    text += `<span style="color: ${personaPrefix.color}; font-weight: bold; font-size: ${personaLabelSize}px;">${escapeHtml(personaPrefix.text)} </span>`;
                 }
+                
+                // Add continuation dots at the beginning if this slide continues from previous
+                if (isFirst && continuationInfo && continuationInfo.hasPrevious) {
+                    text += '<span style="color: #999;">.. </span>';
+                }
+                
+                // Add main text
+                text += escapeHtml(block.text);
                 
                 // Add "..." at the end if this slide continues to next
                 if (isLast && continuationInfo && continuationInfo.hasNext) {
-                    text = text + '<span style="color: #999;"> ...</span>';
+                    text += '<span style="color: #999;"> ...</span>';
                 }
                 
                 if (block.type === 'heading') {
