@@ -753,6 +753,29 @@ body {
     background-color: var(--bg-color);
 }
 
+.modal-close-load,
+.modal-close-persona,
+.modal-close-universalis {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: var(--text-muted);
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+}
+
+.modal-close-load:hover,
+.modal-close-persona:hover,
+.modal-close-universalis:hover {
+    background-color: var(--bg-color);
+}
+
 .modal-body {
     padding: 1.5rem;
 }
@@ -1138,4 +1161,255 @@ body {
     padding: 2rem;
     color: var(--text-muted);
     font-style: italic;
+}
+
+/* Universalis Import Styles */
+#universalis-import-modal .modal-content {
+    max-width: 1200px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+}
+
+#universalis-import-modal .modal-body {
+    padding: 1rem;
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+#universalis-text-preview {
+    min-height: 100%;
+    line-height: 1.6;
+}
+
+#universalis-text-preview:empty:before {
+    content: "Paste Universalis content here or click 'Read from Clipboard'...";
+    color: var(--text-muted);
+    font-style: italic;
+    pointer-events: none;
+    display: block;
+}
+
+#universalis-text-preview[data-empty="true"]:before {
+    content: "Paste Universalis content here or click 'Read from Clipboard'...";
+    color: var(--text-muted);
+    font-style: italic;
+    pointer-events: none;
+    display: block;
+}
+
+#universalis-text-preview:focus {
+    outline: none;
+}
+
+/* Interactive line editor */
+.editable-line-wrapper {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.editable-line-wrapper:hover .line-controls {
+    opacity: 1;
+}
+
+.line-controls {
+    display: flex;
+    gap: 0.25rem;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+}
+
+.line-control-btn {
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--border-color);
+    background: white;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    padding: 0;
+}
+
+.line-control-btn:hover {
+    background: var(--bg-color);
+    border-color: var(--primary-color);
+    transform: scale(1.1);
+}
+
+.line-control-btn.delete-btn:hover {
+    background: #fee;
+    border-color: #dc3545;
+    color: #dc3545;
+}
+
+.content-line {
+    padding: 0.1rem 0;
+    line-height: 1.6;
+    flex: 1;
+    min-width: 0;
+}
+
+.content-line:focus {
+    outline: 1px solid var(--primary-color);
+    outline-offset: 2px;
+    background: #f8f9fa;
+}
+
+.user-heading-line {
+    font-weight: 600;
+    color: #2c3e50;
+    background: #e8f5e9;
+    padding: 0.25rem 0.5rem;
+    margin: 0.15rem 0;
+    border-radius: 3px;
+    border-left: 3px solid #4caf50;
+    flex: 1;
+}
+
+.user-heading-line:focus {
+    outline: 1px solid #4caf50;
+    outline-offset: 2px;
+    background: #c8e6c9;
+}
+
+.line-divider {
+    height: 2px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.line-divider:hover {
+    height: 8px;
+    background: rgba(244, 208, 63, 0.2);
+}
+
+.line-divider:hover::before {
+    content: "+ Add Section Break";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 10px;
+    color: #f39c12;
+    font-weight: 600;
+    background: white;
+    padding: 2px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+    border: 1px solid #f39c12;
+}
+
+.section-break-marker {
+    display: flex;
+    align-items: center;
+    margin: 0.5rem 0;
+    padding: 0.5rem;
+    background: linear-gradient(to right, #ffeaa7 0%, #fdcb6e 100%);
+    border-left: 4px solid #f39c12;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.section-break-marker:hover {
+    background: linear-gradient(to right, #ff7675 0%, #d63031 100%);
+    border-left-color: #c0392b;
+}
+
+.section-break-marker:hover span {
+    color: white;
+}
+
+.section-break-marker span {
+    font-size: 11px;
+    font-weight: 600;
+    color: #663300;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: color 0.2s ease;
+}
+
+.section-header-line {
+    font-weight: bold;
+    color: #2d3436;
+    background: #dfe6e9;
+    padding: 0.35rem 0.5rem;
+    margin: 0.25rem 0;
+    border-radius: 3px;
+    border-left: 3px solid #0984e3;
+}
+
+.detected-section-item {
+    transition: background-color 0.15s ease;
+}
+
+.detected-section-item:hover {
+    background-color: rgba(0, 0, 0, 0.02);
+}
+
+/* Undo/Redo button styles */
+#undo-btn:disabled,
+#redo-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: #f5f5f5 !important;
+    color: #999;
+}
+
+#undo-btn:hover:not(:disabled),
+#redo-btn:hover:not(:disabled) {
+    background: #ffe0b2;
+    transform: scale(1.05);
+}
+
+/* Universalis import document details */
+#universalis-doc-name,
+#universalis-doc-date {
+    transition: background-color 0.2s, opacity 0.2s;
+}
+
+#universalis-doc-name:disabled,
+#universalis-doc-date:disabled {
+    background-color: #f0f0f0;
+    color: #666;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+#universalis-overwrite-toggle:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+#universalis-overwrite-toggle:disabled + label {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Section title input in detected sections */
+.section-title-input {
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.section-title-input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(9, 132, 227, 0.1);
+}
+
+.section-title-input:hover:not(:focus) {
+    border-color: #999;
 }

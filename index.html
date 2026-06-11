@@ -25,6 +25,7 @@
                 <input type="date" id="presentation-date" title="Date when this presentation will be delivered/used" />
                 <button id="save-btn" class="btn btn-primary">Save</button>
                 <button id="load-btn" class="btn btn-secondary">Load</button>
+                <button id="import-universalis-btn" class="btn btn-secondary" title="Import from Universalis (clipboard)">📋 Universalis</button>
                 <button id="export-btn" class="btn btn-secondary" title="Export document as JSON file">📤 Export</button>
                 <button id="import-btn" class="btn btn-secondary" title="Import document from JSON file">📥 Import</button>
                 <input type="file" id="import-file-input" accept=".json" style="display: none;" />
@@ -235,6 +236,103 @@
             <div class="modal-footer">
                 <button id="new-doc-btn" class="btn btn-primary">New Document</button>
                 <button id="load-modal-cancel" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Universalis Import Modal -->
+    <div id="universalis-import-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Import from Universalis</h3>
+                <button class="modal-close-universalis">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Draft Notification Banner -->
+                <div id="draft-notification" style="display: none; padding: 0.75rem; background: #fff3cd; border: 1px solid #ffc107; border-radius: 4px; margin-bottom: 1rem; font-size: 12px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <div>
+                            <strong>💾 Draft Found:</strong> <span id="draft-age"></span>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button id="restore-draft-btn" class="btn btn-sm" style="padding: 0.25rem 0.5rem; font-size: 11px; background: #28a745; color: white; border: none;">↻ Restore</button>
+                            <button id="discard-draft-btn" class="btn btn-sm" style="padding: 0.25rem 0.5rem; font-size: 11px; background: #dc3545; color: white; border: none;">🗑️ Discard</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; flex: 1; min-height: 0;">
+                    <!-- Left Panel: Text Preview -->
+                    <div style="display: flex; flex-direction: column; min-height: 0;">
+                        <h4 style="margin: 0 0 0.5rem 0; font-size: 14px; color: var(--text-muted);">Content Preview
+                            <button id="read-clipboard-btn" class="btn btn-secondary btn-sm" style="margin-left: 0.5rem; padding: 0.25rem 0.5rem; font-size: 11px;">📋 Read from Clipboard</button>
+                        </h4>
+                        <div 
+                            id="universalis-text-preview" 
+                            contenteditable="true"
+                            style="flex: 1; font-family: monospace; font-size: 12px; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 4px; overflow-y: auto; white-space: pre-wrap; background: #ffffff; min-height: 0;"
+                        ></div>
+                    </div>
+                    
+                    <!-- Right Panel: Detected Sections -->
+                    <div style="display: flex; flex-direction: column; min-height: 0;">
+                        <!-- Document Details Section -->
+                        <div style="padding: 0.75rem; background: #f8f9fa; border: 1px solid var(--border-color); border-radius: 4px; margin-bottom: 1rem;">
+                            <h4 style="margin: 0 0 0.75rem 0; font-size: 13px; font-weight: 600; color: var(--text-color);">📄 Document Details</h4>
+                            
+                            <div style="margin-bottom: 0.5rem;">
+                                <label style="display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 0.25rem;">Document Name</label>
+                                <input 
+                                    type="text" 
+                                    id="universalis-doc-name" 
+                                    placeholder="Enter document name"
+                                    style="width: 100%; padding: 0.35rem 0.5rem; font-size: 12px; border: 1px solid var(--border-color); border-radius: 3px; font-family: inherit;"
+                                />
+                            </div>
+                            
+                            <div style="margin-bottom: 0.5rem;">
+                                <label style="display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 0.25rem;">Presentation Date</label>
+                                <input 
+                                    type="date" 
+                                    id="universalis-doc-date" 
+                                    style="width: 100%; padding: 0.35rem 0.5rem; font-size: 12px; border: 1px solid var(--border-color); border-radius: 3px; font-family: inherit;"
+                                />
+                            </div>
+                            
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <input 
+                                    type="checkbox" 
+                                    id="universalis-overwrite-toggle" 
+                                    style="width: 14px; height: 14px; cursor: pointer;"
+                                />
+                                <label for="universalis-overwrite-toggle" style="font-size: 11px; color: var(--text-color); cursor: pointer; user-select: none;">
+                                    Overwrite current document <span id="current-doc-name" style="font-weight: 600;"></span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <h4 style="margin: 0 0 0.5rem 0; font-size: 14px; color: var(--text-muted);">
+                            Detected Sections 
+                            <span id="section-count" style="font-weight: normal;">(0)</span>
+                            <span id="autosave-indicator" style="margin-left: 0.5rem; font-size: 10px; color: #4caf50; font-weight: normal; opacity: 0; transition: opacity 0.3s;">💾 Auto-saved</span>
+                            <button id="undo-btn" onclick="undo()" disabled style="margin-left: 0.5rem; padding: 0.15rem 0.4rem; font-size: 10px; background: #fff3e0; border: 1px solid #ffb74d; border-radius: 3px; cursor: pointer;" title="Undo last change (Cmd+Z)">↶ Undo</button>
+                            <button id="redo-btn" onclick="redo()" disabled style="margin-left: 0.25rem; padding: 0.15rem 0.4rem; font-size: 10px; background: #fff3e0; border: 1px solid #ffb74d; border-radius: 3px; cursor: pointer;" title="Redo (Cmd+Shift+Z)">↷ Redo</button>
+                            <button onclick="showDeltaAnalytics()" style="margin-left: 0.5rem; padding: 0.15rem 0.4rem; font-size: 10px; background: #e3f2fd; border: 1px solid #90caf9; border-radius: 3px; cursor: pointer;" title="View learning analytics">📊 Stats</button>
+                        </h4>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 0.5rem; padding: 0.5rem; background: #f8f9fa; border-radius: 3px;">
+                            💡 <strong>Controls:</strong> Click lines to edit • Hover for 📍/✕ buttons • 📍=Mark as heading • ✕=Delete line • Yellow bars=Section breaks (click to remove) • Cmd/Ctrl+Z to undo • Auto-saves your work
+                        </div>
+                        <div id="detected-sections-list" style="flex: 1; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 4px; padding: 0.75rem; min-height: 0;">
+                            <p style="color: var(--text-muted); text-align: center; margin-top: 2rem;">
+                                Click between lines to add section breaks
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="create-from-universalis-btn" class="btn btn-primary" disabled>Create Document</button>
+                <button id="universalis-modal-cancel" class="btn btn-secondary">Cancel</button>
             </div>
         </div>
     </div>
@@ -1053,6 +1151,226 @@
         })();
 
         // ===========================================================================================
+        // UNIVERSALIS PARSER MODULE
+        // 
+        // Machine Learning Enhancement:
+        // - Auto-detection accuracy improves via stored delta data
+        // - Deltas track: initial AI predictions vs final user-confirmed breaks
+        // - Access: localStorage.getItem('universalis_import_deltas')
+        // - Future: Use patterns to refine isSectionHeader() heuristics
+        // ===========================================================================================
+        const UniversalisParser = (function() {
+            // Minimal noise patterns - only remove truly useless UI elements
+            const NOISE_PATTERNS = [
+                // Only remove "click this box to make it go away" UI text
+                /You can view the readings.*?click this box to make it go away\./gs,
+                // Copyright notices (truly metadata, not content)
+                /©.*?Universalis.*?\./g
+            ];
+
+            // Known section headers (case-insensitive)
+            // Added: commentary, podcast, layout options as valid sections
+            const SECTION_KEYWORDS = [
+                'entrance antiphon',
+                'collect',
+                'first reading',
+                'responsorial psalm',
+                'psalm',
+                'second reading',
+                'gospel acclamation',
+                'gospel',
+                'prayer over the offerings',
+                'communion antiphon',
+                'prayer after communion',
+                'solemn blessing',
+                'alternative collect',
+                'reading',
+                'antiphon',
+                'blessing',
+                'commentary',
+                'layout options',
+                'universalis podcast'
+            ];
+
+            // Remove noise content from text
+            function cleanText(text) {
+                let cleaned = text;
+                
+                // Remove known noise patterns
+                NOISE_PATTERNS.forEach(pattern => {
+                    cleaned = cleaned.replace(pattern, '');
+                });
+                
+                // Remove excessive blank lines (keep max 2 newlines)
+                cleaned = cleaned.replace(/\n{3,}/g, '\n\n');
+                
+                // Trim whitespace
+                cleaned = cleaned.trim();
+                
+                return cleaned;
+            }
+
+            // Detect if a line is likely a section header
+            function isSectionHeader(line, nextLine = '', prevLine = '') {
+                const trimmed = line.trim();
+                if (!trimmed) return false;
+                
+                // Must be relatively short to be a header
+                if (trimmed.length > 80) return false;
+                
+                // Check against known keywords (must be at start or whole line)
+                const lowerLine = trimmed.toLowerCase();
+                for (const keyword of SECTION_KEYWORDS) {
+                    // Exact match or starts with keyword
+                    if (lowerLine === keyword || lowerLine.startsWith(keyword + ' ') || lowerLine.startsWith(keyword + '\t')) {
+                        return true;
+                    }
+                }
+                
+                // Check for biblical references pattern (e.g., "First reading   Acts 12:1-11")
+                if (/^(First|Second|Third)\s+reading\s+/i.test(trimmed)) {
+                    return true;
+                }
+                if (/^Gospel\s+/i.test(trimmed)) {
+                    return true;
+                }
+                
+                // Check for very short standalone lines that look like headers
+                // Must be followed by content or blank line (not part of flowing text)
+                if (trimmed.length < 30 && 
+                    /^[A-Z][a-z]/.test(trimmed) && 
+                    !/[,;]$/.test(trimmed) &&
+                    !/^(In|At|When|Then|And|The|For|This|Those|These|He|She|They|Now|So|But)\s/.test(trimmed)) {
+                    // Check if next lines suggest this is a header (followed by content or blank)
+                    const nextTrimmed = nextLine.trim();
+                    if (!nextTrimmed || nextTrimmed.length > 40 || /^[A-Z].*:/.test(nextTrimmed)) {
+                        return true;
+                    }
+                }
+                
+                return false;
+            }
+
+            // Extract title from header line
+            function extractTitle(line) {
+                const trimmed = line.trim();
+                
+                // Remove biblical references (e.g., "Acts 12:1-11")
+                const withoutRef = trimmed.replace(/\s+[A-Z][a-z]+\s+\d+[:\.]\d+[-–\d:.,\s()]*$/i, '');
+                
+                return withoutRef.trim() || trimmed;
+            }
+
+            // Parse text into sections
+            function parse(text) {
+                if (!text || !text.trim()) {
+                    return { sections: [], metadata: {} };
+                }
+
+                // Clean the text first
+                const cleaned = cleanText(text);
+                const lines = cleaned.split('\n');
+                
+                // Extract metadata from first few lines
+                const metadata = extractMetadata(lines);
+                
+                // Find section boundaries
+                const sections = [];
+                let currentSection = null;
+                let startLine = 0;
+                
+                // Skip metadata lines at the start
+                for (let i = 0; i < lines.length && i < 10; i++) {
+                    const nextLine = i + 1 < lines.length ? lines[i + 1] : '';
+                    const prevLine = i > 0 ? lines[i - 1] : '';
+                    if (isSectionHeader(lines[i], nextLine, prevLine)) {
+                        startLine = i;
+                        break;
+                    }
+                }
+                
+                for (let i = startLine; i < lines.length; i++) {
+                    const line = lines[i];
+                    const nextLine = i + 1 < lines.length ? lines[i + 1] : '';
+                    const prevLine = i > 0 ? lines[i - 1] : '';
+                    
+                    if (isSectionHeader(line, nextLine, prevLine)) {
+                        // Save previous section if exists
+                        if (currentSection) {
+                            sections.push(currentSection);
+                        }
+                        
+                        // Start new section
+                        currentSection = {
+                            title: extractTitle(line),
+                            startLine: i,
+                            endLine: i,
+                            content: []
+                        };
+                    } else if (currentSection) {
+                        // Add line to current section
+                        currentSection.content.push(line);
+                        currentSection.endLine = i;
+                    }
+                }
+                
+                // Save last section
+                if (currentSection) {
+                    sections.push(currentSection);
+                }
+                
+                // Clean up section content
+                sections.forEach(section => {
+                    // Join content and trim
+                    section.text = section.content.join('\n').trim();
+                    delete section.content;
+                    delete section.startLine;
+                    delete section.endLine;
+                });
+                
+                return { sections, metadata };
+            }
+
+            // Extract metadata from initial lines
+            function extractMetadata(lines) {
+                const metadata = {};
+                
+                // Look at first 10 lines for metadata
+                for (let i = 0; i < Math.min(10, lines.length); i++) {
+                    const line = lines[i].trim();
+                    
+                    // Date pattern
+                    if (/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)/.test(line)) {
+                        metadata.date = line;
+                    }
+                    
+                    // Liturgical color and year
+                    if (/Liturgical Colour:/.test(line)) {
+                        const match = line.match(/Liturgical Colour:\s*(\w+)/);
+                        if (match) metadata.color = match[1];
+                        
+                        const yearMatch = line.match(/Year:\s*([A-Z]\([IVX]+\))/);
+                        if (yearMatch) metadata.year = yearMatch[1];
+                    }
+                    
+                    // Title (usually second line)
+                    if (i === 1 && line.length > 5 && !line.includes('Liturgical')) {
+                        metadata.title = line;
+                    }
+                }
+                
+                return metadata;
+            }
+
+            return {
+                parse,
+                cleanText,
+                isSectionHeader,
+                extractTitle
+            };
+        })();
+
+        // ===========================================================================================
         // SECTION MANAGER MODULE
         // ===========================================================================================
         const SectionManager = (function() {
@@ -1547,6 +1865,7 @@
             function setupEventListeners() {
                 document.getElementById('save-btn').addEventListener('click', () => saveDocument());
                 document.getElementById('load-btn').addEventListener('click', () => showLoadDialog());
+                document.getElementById('import-universalis-btn').addEventListener('click', () => showUniversalisImportModal());
                 document.getElementById('export-btn').addEventListener('click', () => exportDocument());
                 document.getElementById('import-btn').addEventListener('click', () => importDocument());
                 document.getElementById('import-file-input').addEventListener('change', handleImportFile);
@@ -1558,6 +1877,49 @@
                 document.getElementById('modal-save').addEventListener('click', () => saveSectionFromModal());
                 document.querySelector('.modal-close-load').addEventListener('click', () => hideLoadModal());
                 document.getElementById('load-modal-cancel').addEventListener('click', () => hideLoadModal());
+                
+                // Universalis import modal handlers
+                document.querySelector('.modal-close-universalis').addEventListener('click', () => hideUniversalisImportModal());
+                document.getElementById('universalis-modal-cancel').addEventListener('click', () => hideUniversalisImportModal());
+                document.getElementById('read-clipboard-btn').addEventListener('click', () => readClipboard());
+                
+                // Draft management buttons
+                document.getElementById('restore-draft-btn').addEventListener('click', () => {
+                    const restored = restoreSavedState();
+                    if (restored) {
+                        hideDraftNotification();
+                    }
+                });
+                document.getElementById('discard-draft-btn').addEventListener('click', () => {
+                    if (confirm('Are you sure you want to discard the saved draft?')) {
+                        clearAutoSave();
+                    }
+                });
+                
+                // Handle paste event
+                document.getElementById('universalis-text-preview').addEventListener('paste', (e) => {
+                    e.preventDefault();
+                    const text = e.clipboardData.getData('text/plain');
+                    processImportedText(text);
+                });
+                document.getElementById('create-from-universalis-btn').addEventListener('click', () => createDocumentFromUniversalis());
+                
+                // Keyboard shortcuts for undo/redo in Universalis modal
+                document.addEventListener('keydown', (e) => {
+                    const modal = document.getElementById('universalis-import-modal');
+                    if (modal.style.display === 'flex') {
+                        // Cmd+Z (Mac) or Ctrl+Z (Windows/Linux) for undo
+                        if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey) {
+                            e.preventDefault();
+                            undo();
+                        }
+                        // Cmd+Shift+Z (Mac) or Ctrl+Shift+Z (Windows/Linux) for redo
+                        else if ((e.metaKey || e.ctrlKey) && e.key === 'z' && e.shiftKey) {
+                            e.preventDefault();
+                            redo();
+                        }
+                    }
+                });
 
                 document.querySelectorAll('.format-btn').forEach(btn => {
                     btn.addEventListener('click', (e) => {
@@ -2148,6 +2510,877 @@
 
             function hideLoadModal() {
                 document.getElementById('load-modal').style.display = 'none';
+            }
+
+            // Universalis Import Functions
+            let detectedSections = [];
+            let sectionBreaks = new Set(); // Set of line indices where breaks exist
+            let contentLines = [];
+            let lineMetadata = new Map(); // Track formatting: {index: {isHeading: bool, isDeleted: bool}}
+            let initialAutoDetection = null; // Store initial AI detection for delta tracking
+            
+            // Undo/Redo History
+            let undoHistory = [];
+            let redoHistory = [];
+            const MAX_HISTORY = 50;
+            
+            // Auto-save state to prevent data loss on refresh
+            const AUTO_SAVE_KEY = 'universalis_import_draft';
+            
+            function autoSaveState() {
+                // Save current editing state to localStorage
+                if (contentLines.length === 0) return;
+                
+                const state = {
+                    contentLines: contentLines,
+                    sectionBreaks: Array.from(sectionBreaks),
+                    lineMetadata: Array.from(lineMetadata.entries()),
+                    initialAutoDetection: initialAutoDetection,
+                    savedAt: new Date().toISOString()
+                };
+                
+                try {
+                    localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify(state));
+                    console.log('💾 Auto-saved import draft');
+                    
+                    // Show visual indicator
+                    const indicator = document.getElementById('autosave-indicator');
+                    if (indicator) {
+                        indicator.style.opacity = '1';
+                        setTimeout(() => {
+                            indicator.style.opacity = '0';
+                        }, 2000);
+                    }
+                } catch (e) {
+                    console.warn('⚠️ Could not auto-save:', e);
+                }
+            }
+            
+            function restoreSavedState() {
+                try {
+                    const saved = localStorage.getItem(AUTO_SAVE_KEY);
+                    if (!saved) return false;
+                    
+                    const state = JSON.parse(saved);
+                    
+                    contentLines = state.contentLines;
+                    sectionBreaks = new Set(state.sectionBreaks);
+                    lineMetadata = new Map(state.lineMetadata);
+                    initialAutoDetection = state.initialAutoDetection;
+                    
+                    renderInteractivePreview();
+                    renderDetectedSections();
+                    updateUndoRedoButtons();
+                    
+                    console.log('✅ Restored saved draft');
+                    
+                    // Show a brief success message
+                    const indicator = document.getElementById('autosave-indicator');
+                    if (indicator) {
+                        indicator.textContent = '✅ Draft Restored';
+                        indicator.style.opacity = '1';
+                        setTimeout(() => {
+                            indicator.textContent = '💾 Auto-saved';
+                            indicator.style.opacity = '0';
+                        }, 3000);
+                    }
+                    
+                    return true;
+                } catch (e) {
+                    console.error('❌ Failed to restore saved state:', e);
+                    alert('Failed to restore draft: ' + e.message);
+                }
+                return false;
+            }
+            
+            function clearAutoSave() {
+                localStorage.removeItem(AUTO_SAVE_KEY);
+                console.log('🗑️ Cleared auto-save');
+                hideDraftNotification();
+            }
+            
+            function checkForDraft() {
+                try {
+                    const saved = localStorage.getItem(AUTO_SAVE_KEY);
+                    if (!saved) {
+                        hideDraftNotification();
+                        return;
+                    }
+                    
+                    const state = JSON.parse(saved);
+                    const savedDate = new Date(state.savedAt);
+                    const age = (Date.now() - savedDate.getTime()) / 1000 / 60; // minutes
+                    
+                    // Show notification banner
+                    const notification = document.getElementById('draft-notification');
+                    const ageSpan = document.getElementById('draft-age');
+                    
+                    if (notification && ageSpan) {
+                        let ageText;
+                        if (age < 1) {
+                            ageText = 'Less than a minute ago';
+                        } else if (age < 60) {
+                            ageText = `${Math.round(age)} minute${Math.round(age) !== 1 ? 's' : ''} ago`;
+                        } else {
+                            const hours = Math.floor(age / 60);
+                            ageText = `${hours} hour${hours !== 1 ? 's' : ''} ago`;
+                        }
+                        
+                        ageSpan.textContent = ageText;
+                        notification.style.display = 'block';
+                    }
+                } catch (e) {
+                    console.error('❌ Failed to check for draft:', e);
+                    hideDraftNotification();
+                }
+            }
+            
+            function hideDraftNotification() {
+                const notification = document.getElementById('draft-notification');
+                if (notification) {
+                    notification.style.display = 'none';
+                }
+            }
+
+            function saveStateToHistory() {
+                // Save current state before making changes
+                const state = {
+                    contentLines: [...contentLines],
+                    sectionBreaks: new Set(sectionBreaks),
+                    lineMetadata: new Map(lineMetadata)
+                };
+                undoHistory.push(state);
+                
+                // Limit history size
+                if (undoHistory.length > MAX_HISTORY) {
+                    undoHistory.shift();
+                }
+                
+                // Clear redo history when new action is taken
+                redoHistory = [];
+                updateUndoRedoButtons();
+            }
+
+            function undo() {
+                if (undoHistory.length === 0) return;
+                
+                // Save current state to redo
+                const currentState = {
+                    contentLines: [...contentLines],
+                    sectionBreaks: new Set(sectionBreaks),
+                    lineMetadata: new Map(lineMetadata)
+                };
+                redoHistory.push(currentState);
+                
+                // Restore previous state
+                const previousState = undoHistory.pop();
+                contentLines = previousState.contentLines;
+                sectionBreaks = previousState.sectionBreaks;
+                lineMetadata = previousState.lineMetadata;
+                
+                renderInteractivePreview();
+                renderDetectedSections();
+                updateUndoRedoButtons();
+                autoSaveState();
+            }
+
+            function redo() {
+                if (redoHistory.length === 0) return;
+                
+                // Save current state to undo
+                const currentState = {
+                    contentLines: [...contentLines],
+                    sectionBreaks: new Set(sectionBreaks),
+                    lineMetadata: new Map(lineMetadata)
+                };
+                undoHistory.push(currentState);
+                
+                // Restore next state
+                const nextState = redoHistory.pop();
+                contentLines = nextState.contentLines;
+                sectionBreaks = nextState.sectionBreaks;
+                lineMetadata = nextState.lineMetadata;
+                
+                renderInteractivePreview();
+                renderDetectedSections();
+                updateUndoRedoButtons();
+                autoSaveState();
+            }
+
+            function updateUndoRedoButtons() {
+                const undoBtn = document.getElementById('undo-btn');
+                const redoBtn = document.getElementById('redo-btn');
+                
+                if (undoBtn) undoBtn.disabled = undoHistory.length === 0;
+                if (redoBtn) redoBtn.disabled = redoHistory.length === 0;
+            }
+
+            function updateCreateButtonText() {
+                const overwriteToggle = document.getElementById('universalis-overwrite-toggle');
+                const createBtn = document.getElementById('create-from-universalis-btn');
+                
+                if (overwriteToggle && createBtn) {
+                    if (overwriteToggle.checked && currentDocumentId) {
+                        createBtn.textContent = 'Update Document';
+                    } else {
+                        createBtn.textContent = 'Create New Document';
+                    }
+                }
+            }
+
+            function showUniversalisImportModal() {
+                document.getElementById('universalis-import-modal').style.display = 'flex';
+                
+                // Initialize document details fields
+                const docNameInput = document.getElementById('universalis-doc-name');
+                const docDateInput = document.getElementById('universalis-doc-date');
+                const overwriteToggle = document.getElementById('universalis-overwrite-toggle');
+                const currentDocNameSpan = document.getElementById('current-doc-name');
+                
+                // Set default values
+                docNameInput.value = 'Universalis Import - ' + new Date().toLocaleDateString();
+                docDateInput.value = new Date().toISOString().split('T')[0];
+                
+                // Check if there's a current document
+                if (currentDocumentId && currentDocumentName) {
+                    overwriteToggle.disabled = false;
+                    overwriteToggle.checked = false;
+                    currentDocNameSpan.textContent = `(${currentDocumentName})`;
+                } else {
+                    overwriteToggle.disabled = true;
+                    overwriteToggle.checked = false;
+                    currentDocNameSpan.textContent = '(no document loaded)';
+                }
+                
+                // Update fields when toggle changes
+                overwriteToggle.onchange = () => {
+                    if (overwriteToggle.checked && currentDocumentId) {
+                        docNameInput.value = currentDocumentName;
+                        docDateInput.value = currentPresentationDate;
+                        docNameInput.disabled = true;
+                        docDateInput.disabled = true;
+                    } else {
+                        docNameInput.value = 'Universalis Import - ' + new Date().toLocaleDateString();
+                        docDateInput.value = new Date().toISOString().split('T')[0];
+                        docNameInput.disabled = false;
+                        docDateInput.disabled = false;
+                    }
+                    updateCreateButtonText();
+                };
+                
+                // Initialize button text
+                updateCreateButtonText();
+                
+                // Check for saved draft and show notification
+                checkForDraft();
+                
+                // If no draft, start fresh
+                if (contentLines.length === 0) {
+                    const preview = document.getElementById('universalis-text-preview');
+                    preview.innerHTML = '';
+                    preview.setAttribute('data-empty', 'true');
+                    contentLines = [];
+                    sectionBreaks = new Set();
+                    lineMetadata = new Map();
+                    detectedSections = [];
+                    initialAutoDetection = null;
+                    undoHistory = [];
+                    redoHistory = [];
+                    renderDetectedSections();
+                    updateUndoRedoButtons();
+                }
+            }
+
+            function hideUniversalisImportModal() {
+                // Ask if user wants to save their work
+                if (contentLines.length > 0 && sectionBreaks.size > 0) {
+                    const save = window.confirm(
+                        'You have unsaved import work.\n\n' +
+                        'Save as draft? (You can restore it next time you import)'
+                    );
+                    if (save) {
+                        autoSaveState();
+                    } else {
+                        clearAutoSave();
+                    }
+                }
+                
+                document.getElementById('universalis-import-modal').style.display = 'none';
+                // Clear history when closing
+                undoHistory = [];
+                redoHistory = [];
+            }
+
+            async function readClipboard() {
+                try {
+                    const text = await navigator.clipboard.readText();
+                    processImportedText(text);
+                } catch (error) {
+                    alert('Failed to read clipboard: ' + error.message + '\n\nPlease paste content manually.');
+                }
+            }
+
+            function parseUniversalisText() {
+                const preview = document.getElementById('universalis-text-preview');
+                const text = preview.textContent;
+                processImportedText(text);
+            }
+
+            function processImportedText(text) {
+                const preview = document.getElementById('universalis-text-preview');
+                
+                if (!text.trim()) {
+                    preview.setAttribute('data-empty', 'true');
+                    preview.innerHTML = '';
+                    contentLines = [];
+                    sectionBreaks.clear();
+                    lineMetadata.clear();
+                    renderDetectedSections();
+                    return;
+                }
+                
+                preview.removeAttribute('data-empty');
+                
+                // Clean and parse the text
+                const cleaned = UniversalisParser.cleanText(text);
+                contentLines = cleaned.split('\n');
+                lineMetadata.clear();
+                
+                // Auto-detect initial section breaks
+                sectionBreaks.clear();
+                const autoDetectedBreaks = new Set();
+                
+                for (let i = 0; i < contentLines.length; i++) {
+                    const line = contentLines[i];
+                    const nextLine = i + 1 < contentLines.length ? contentLines[i + 1] : '';
+                    const prevLine = i > 0 ? contentLines[i - 1] : '';
+                    
+                    if (UniversalisParser.isSectionHeader(line, nextLine, prevLine)) {
+                        sectionBreaks.add(i);
+                        autoDetectedBreaks.add(i);
+                    }
+                }
+                
+                // Store initial auto-detection for delta tracking (minimal data to save space)
+                initialAutoDetection = {
+                    timestamp: new Date().toISOString(),
+                    breaks: Array.from(autoDetectedBreaks),
+                    totalLines: contentLines.length
+                };
+                
+                // Clear undo/redo history on new import
+                undoHistory = [];
+                redoHistory = [];
+                
+                renderInteractivePreview();
+                renderDetectedSections();
+                updateUndoRedoButtons();
+                
+                // Auto-save the initial import
+                autoSaveState();
+            }
+
+            function renderInteractivePreview() {
+                const preview = document.getElementById('universalis-text-preview');
+                
+                if (contentLines.length === 0) {
+                    preview.innerHTML = '';
+                    return;
+                }
+                
+                let html = '';
+                
+                for (let i = 0; i < contentLines.length; i++) {
+                    const line = contentLines[i];
+                    const meta = lineMetadata.get(i) || {};
+                    
+                    // Skip deleted lines
+                    if (meta.isDeleted) continue;
+                    
+                    // Show section break if exists at this line
+                    if (sectionBreaks.has(i)) {
+                        html += `<div class="section-break-marker" onclick="removeSectionBreak(${i})">
+                            <span>✂️ Section Break - Click to Remove</span>
+                        </div>`;
+                    }
+                    
+                    // Determine line styling
+                    const isHeader = sectionBreaks.has(i);
+                    const isUserHeading = meta.isHeading;
+                    let lineClass = 'content-line';
+                    if (isHeader) lineClass = 'section-header-line';
+                    else if (isUserHeading) lineClass = 'user-heading-line';
+                    
+                    // Line with controls
+                    html += `<div class="editable-line-wrapper" data-line-index="${i}">`;
+                    html += `  <div class="line-controls">`;
+                    
+                    // Only show heading toggle if not a section header
+                    if (!isHeader) {
+                        const headingIcon = isUserHeading ? '📌' : '📍';
+                        const headingTitle = isUserHeading ? 'Remove heading format' : 'Mark as heading';
+                        html += `    <button class="line-control-btn" onclick="toggleHeading(${i})" title="${headingTitle}">${headingIcon}</button>`;
+                    }
+                    
+                    // Delete button
+                    html += `    <button class="line-control-btn delete-btn" onclick="deleteLine(${i})" title="Delete this line">✕</button>`;
+                    html += `  </div>`;
+                    
+                    // Editable line content
+                    html += `  <div class="${lineClass}" contenteditable="true" data-line-index="${i}" 
+                                   onblur="updateLineContent(${i}, this.textContent)">${escapeHtml(line)}</div>`;
+                    html += `</div>`;
+                    
+                    // Add clickable divider to insert break after this line (except after last line)
+                    if (i < contentLines.length - 1 && !sectionBreaks.has(i + 1)) {
+                        html += `<div class="line-divider" onclick="addSectionBreak(${i + 1})" title="Click to add section break"></div>`;
+                    }
+                }
+                
+                preview.innerHTML = html;
+                
+                // Add paste event handlers to all contenteditable lines for plain text paste
+                preview.querySelectorAll('[contenteditable="true"]').forEach(editableEl => {
+                    editableEl.addEventListener('paste', (e) => {
+                        e.preventDefault();
+                        
+                        // Get plain text from clipboard
+                        const text = e.clipboardData.getData('text/plain');
+                        
+                        // Insert at cursor position
+                        const selection = window.getSelection();
+                        if (selection.rangeCount > 0) {
+                            const range = selection.getRangeAt(0);
+                            range.deleteContents();
+                            range.insertNode(document.createTextNode(text));
+                            
+                            // Move cursor to end of inserted text
+                            range.setStartAfter(range.endContainer);
+                            range.collapse(true);
+                            selection.removeAllRanges();
+                            selection.addRange(range);
+                        }
+                    });
+                });
+            }
+
+            function toggleHeading(lineIndex) {
+                saveStateToHistory();
+                const meta = lineMetadata.get(lineIndex) || {};
+                meta.isHeading = !meta.isHeading;
+                lineMetadata.set(lineIndex, meta);
+                renderInteractivePreview();
+                renderDetectedSections();
+                autoSaveState();
+            }
+
+            function deleteLine(lineIndex) {
+                saveStateToHistory();
+                const meta = lineMetadata.get(lineIndex) || {};
+                meta.isDeleted = true;
+                lineMetadata.set(lineIndex, meta);
+                
+                // Remove section break if this line was a break
+                if (sectionBreaks.has(lineIndex)) {
+                    sectionBreaks.delete(lineIndex);
+                }
+                
+                renderInteractivePreview();
+                renderDetectedSections();
+                autoSaveState();
+            }
+
+            function updateLineContent(lineIndex, newContent) {
+                // Only save if content actually changed
+                if (contentLines[lineIndex] !== newContent) {
+                    saveStateToHistory();
+                    contentLines[lineIndex] = newContent;
+                    renderDetectedSections();
+                    autoSaveState();
+                }
+            }
+
+            function addSectionBreak(lineIndex) {
+                saveStateToHistory();
+                sectionBreaks.add(lineIndex);
+                renderInteractivePreview();
+                renderDetectedSections();
+                autoSaveState();
+            }
+
+            function removeSectionBreak(lineIndex) {
+                saveStateToHistory();
+                sectionBreaks.delete(lineIndex);
+                renderInteractivePreview();
+                renderDetectedSections();
+                autoSaveState();
+            }
+
+            function renderDetectedSections() {
+                const container = document.getElementById('detected-sections-list');
+                const countEl = document.getElementById('section-count');
+                const createBtn = document.getElementById('create-from-universalis-btn');
+                
+                // Build sections from breaks
+                detectedSections = [];
+                const breakArray = Array.from(sectionBreaks)
+                    .filter(idx => !(lineMetadata.get(idx) || {}).isDeleted)
+                    .sort((a, b) => a - b);
+                
+                if (breakArray.length === 0) {
+                    countEl.textContent = '(0)';
+                    container.innerHTML = '<p style="color: var(--text-muted); text-align: center; margin-top: 2rem;">Click between lines to add section breaks</p>';
+                    createBtn.disabled = true;
+                    return;
+                }
+                
+                // Create sections based on breaks
+                for (let i = 0; i < breakArray.length; i++) {
+                    const startLine = breakArray[i];
+                    const endLine = i < breakArray.length - 1 ? breakArray[i + 1] - 1 : contentLines.length - 1;
+                    
+                    const title = contentLines[startLine] || 'Untitled Section';
+                    const contentStartLine = startLine + 1;
+                    const content = [];
+                    const headings = [];
+                    
+                    for (let j = contentStartLine; j <= endLine; j++) {
+                        const meta = lineMetadata.get(j) || {};
+                        if (!meta.isDeleted) {
+                            content.push(contentLines[j]);
+                            if (meta.isHeading) {
+                                headings.push(contentLines[j]);
+                            }
+                        }
+                    }
+                    
+                    detectedSections.push({
+                        title: title.trim(),
+                        text: content.join('\n').trim(),
+                        headings: headings,
+                        included: true,
+                        order: i,
+                        lineIndex: startLine // Track which line this section title comes from
+                    });
+                }
+                
+                countEl.textContent = `(${detectedSections.length})`;
+                createBtn.disabled = false;
+                
+                const html = detectedSections.map((section, index) => `
+                    <div class="detected-section-item" data-section-index="${index}" style="margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 4px;">
+                        <div style="display: flex; align-items: start; gap: 0.5rem;">
+                            <input 
+                                type="checkbox" 
+                                class="section-include-checkbox"
+                                data-section-index="${index}"
+                                ${section.included ? 'checked' : ''}
+                                style="margin-top: 0.25rem;"
+                            />
+                            <div style="flex: 1;">
+                                <div style="position: relative;">
+                                    <input 
+                                        type="text" 
+                                        class="section-title-input"
+                                        data-section-index="${index}"
+                                        value="${escapeHtml(section.title)}" 
+                                        title="Edit section title (updates source line on the left)"
+                                        style="width: 100%; padding: 0.25rem 1.75rem 0.25rem 0.5rem; border: 1px solid var(--border-color); border-radius: 3px; font-weight: 500;"
+                                    />
+                                    <span style="position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--text-muted); pointer-events: none;" title="Linked to source line">🔗</span>
+                                </div>
+                                <div style="margin-top: 0.5rem; font-size: 12px; color: var(--text-muted); max-height: 60px; overflow: hidden; text-overflow: ellipsis;">
+                                    ${escapeHtml(section.text.substring(0, 100))}${section.text.length > 100 ? '...' : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+                
+                container.innerHTML = html;
+                
+                // Add event listeners
+                document.querySelectorAll('.section-include-checkbox').forEach(checkbox => {
+                    checkbox.addEventListener('change', (e) => {
+                        const index = parseInt(e.target.dataset.sectionIndex);
+                        detectedSections[index].included = e.target.checked;
+                    });
+                });
+                
+                document.querySelectorAll('.section-title-input').forEach(input => {
+                    input.addEventListener('change', (e) => {
+                        const index = parseInt(e.target.dataset.sectionIndex);
+                        const newTitle = e.target.value;
+                        const section = detectedSections[index];
+                        
+                        // Update the section title
+                        section.title = newTitle;
+                        
+                        // Update the source line in contentLines
+                        if (section.lineIndex !== undefined) {
+                            if (contentLines[section.lineIndex] !== newTitle) {
+                                saveStateToHistory();
+                                contentLines[section.lineIndex] = newTitle;
+                                renderInteractivePreview(); // Re-render to show the updated line
+                                
+                                // Briefly highlight the updated line
+                                setTimeout(() => {
+                                    const lineWrapper = document.querySelector(`[data-line-index="${section.lineIndex}"]`);
+                                    if (lineWrapper) {
+                                        lineWrapper.style.transition = 'background-color 0.3s';
+                                        lineWrapper.style.backgroundColor = '#fffacd';
+                                        setTimeout(() => {
+                                            lineWrapper.style.backgroundColor = '';
+                                        }, 1000);
+                                    }
+                                }, 50);
+                                
+                                autoSaveState();
+                            }
+                        }
+                    });
+                });
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            async function createDocumentFromUniversalis() {
+                const includedSections = detectedSections.filter(s => s.included);
+                
+                if (includedSections.length === 0) {
+                    alert('Please include at least one section');
+                    return;
+                }
+                
+                // Get document details from UI
+                const docName = document.getElementById('universalis-doc-name').value.trim();
+                const docDate = document.getElementById('universalis-doc-date').value;
+                const overwriteCurrent = document.getElementById('universalis-overwrite-toggle').checked;
+                
+                if (!docName) {
+                    alert('Please enter a document name');
+                    return;
+                }
+                
+                if (!docDate) {
+                    alert('Please select a presentation date');
+                    return;
+                }
+                
+                // Calculate and store delta for ML learning
+                storeDeltaForLearning();
+                
+                // Determine if creating new or overwriting
+                if (!overwriteCurrent || !currentDocumentId) {
+                    // Create new document
+                    currentDocumentId = null;
+                }
+                // If overwriting, keep currentDocumentId as is
+                
+                currentDocumentName = docName;
+                currentPresentationDate = docDate;
+                
+                // Update UI
+                document.getElementById('doc-name').value = currentDocumentName;
+                document.getElementById('presentation-date').value = currentPresentationDate;
+                
+                // Clear sections for new document
+                SectionManager.loadSections([]);
+                
+                // Add each section
+                for (const section of includedSections) {
+                    // Convert text to Quill Delta format
+                    const ops = [];
+                    const lines = section.text.split('\n');
+                    
+                    lines.forEach((line, lineIndex) => {
+                        if (lineIndex > 0) {
+                            ops.push({ insert: '\n' });
+                        }
+                        if (line.trim()) {
+                            // Check if this line was marked as a heading
+                            const isHeading = section.headings && section.headings.includes(line);
+                            ops.push({ 
+                                insert: line,
+                                attributes: { 
+                                    size: '32px', 
+                                    color: '#000000',
+                                    bold: isHeading ? true : undefined
+                                }
+                            });
+                        } else {
+                            ops.push({ insert: '\n' });
+                        }
+                    });
+                    
+                    const sectionData = {
+                        title: section.title,
+                        content: { ops },
+                        voice: null,
+                        visible: true
+                    };
+                    
+                    SectionManager.addSection(sectionData);
+                }
+
+            function storeDeltaForLearning() {
+                if (!initialAutoDetection) return;
+                
+                const finalBreaks = Array.from(sectionBreaks).sort((a, b) => a - b);
+                const delta = {
+                    timestamp: new Date().toISOString(),
+                    initial: initialAutoDetection,
+                    final: {
+                        breaks: finalBreaks,
+                        metadata: Array.from(lineMetadata.entries()).map(([idx, meta]) => ({
+                            lineIndex: idx,
+                            ...meta
+                        }))
+                    },
+                    changes: {
+                        breaksAdded: finalBreaks.filter(b => !initialAutoDetection.breaks.includes(b)),
+                        breaksRemoved: initialAutoDetection.breaks.filter(b => !finalBreaks.includes(b)),
+                        linesDeleted: Array.from(lineMetadata.entries())
+                            .filter(([_, meta]) => meta.isDeleted)
+                            .map(([idx]) => idx),
+                        headingsAdded: Array.from(lineMetadata.entries())
+                            .filter(([_, meta]) => meta.isHeading)
+                            .map(([idx]) => idx)
+                    }
+                };
+                
+                try {
+                    // Store in localStorage for future analysis
+                    let existingDeltas = JSON.parse(localStorage.getItem('universalis_import_deltas') || '[]');
+                    existingDeltas.push(delta);
+                    
+                    // Keep only last 20 imports (reduced from 50 to save space)
+                    if (existingDeltas.length > 20) {
+                        existingDeltas.shift();
+                    }
+                    
+                    localStorage.setItem('universalis_import_deltas', JSON.stringify(existingDeltas));
+                    
+                    console.log('📊 Import Delta Stored:', delta);
+                    console.log('📈 Total Learning Samples:', existingDeltas.length);
+                } catch (e) {
+                    if (e.name === 'QuotaExceededError') {
+                        // Storage full - try clearing old data and keeping only recent entries
+                        console.warn('⚠️ Storage quota exceeded. Clearing old learning data...');
+                        try {
+                            let existingDeltas = JSON.parse(localStorage.getItem('universalis_import_deltas') || '[]');
+                            // Keep only last 5 imports
+                            existingDeltas = existingDeltas.slice(-5);
+                            existingDeltas.push(delta);
+                            localStorage.setItem('universalis_import_deltas', JSON.stringify(existingDeltas));
+                            console.log('✅ Cleared old data, kept last 5 samples');
+                        } catch (e2) {
+                            // Still failing - disable learning for this session
+                            console.error('❌ Could not store learning data:', e2);
+                        }
+                    } else {
+                        console.error('❌ Failed to store delta:', e);
+                    }
+                }
+            }
+                
+                // Select first section
+                const sections = SectionManager.getAllSections();
+                if (sections.length > 0) {
+                    SectionManager.selectSection(sections[0].id);
+                }
+                
+                renderSections();
+                
+                // Auto-save the new document (silent mode)
+                await saveDocument(true);
+                
+                // Clear auto-save since document was successfully created
+                clearAutoSave();
+                
+                hideUniversalisImportModal();
+                
+                const deltaStats = getDeltaStats();
+                const action = overwriteCurrent && currentDocumentId ? 'Updated' : 'Created new';
+                alert(`${action} document "${currentDocumentName}" with ${includedSections.length} section${includedSections.length !== 1 ? 's' : ''}.\n\n${deltaStats}`);
+            }
+
+            function getDeltaStats() {
+                if (!initialAutoDetection) return '';
+                
+                const finalBreaks = Array.from(sectionBreaks);
+                const added = finalBreaks.filter(b => !initialAutoDetection.breaks.includes(b)).length;
+                const removed = initialAutoDetection.breaks.filter(b => !finalBreaks.includes(b)).length;
+                const deleted = Array.from(lineMetadata.values()).filter(m => m.isDeleted).length;
+                const headings = Array.from(lineMetadata.values()).filter(m => m.isHeading).length;
+                
+                if (added === 0 && removed === 0 && deleted === 0 && headings === 0) {
+                    return '✨ Perfect auto-detection! No manual changes needed.';
+                }
+                
+                const stats = [];
+                if (added > 0) stats.push(`+${added} breaks added`);
+                if (removed > 0) stats.push(`-${removed} breaks removed`);
+                if (deleted > 0) stats.push(`${deleted} lines deleted`);
+                if (headings > 0) stats.push(`${headings} headings marked`);
+                
+                return `📊 Changes: ${stats.join(', ')}`;
+            }
+
+            function showDeltaAnalytics() {
+                const deltas = JSON.parse(localStorage.getItem('universalis_import_deltas') || '[]');
+                
+                if (deltas.length === 0) {
+                    alert('📊 Learning Analytics\\n\\nNo import history yet. Complete an import to start building training data.');
+                    return;
+                }
+                
+                // Calculate aggregate statistics
+                let totalAdded = 0, totalRemoved = 0, totalDeleted = 0, totalHeadings = 0;
+                let perfectImports = 0;
+                
+                deltas.forEach(delta => {
+                    totalAdded += delta.changes.breaksAdded.length;
+                    totalRemoved += delta.changes.breaksRemoved.length;
+                    totalDeleted += delta.changes.linesDeleted.length;
+                    totalHeadings += delta.changes.headingsAdded.length;
+                    
+                    if (delta.changes.breaksAdded.length === 0 && 
+                        delta.changes.breaksRemoved.length === 0 &&
+                        delta.changes.linesDeleted.length === 0) {
+                        perfectImports++;
+                    }
+                });
+                
+                const accuracy = ((perfectImports / deltas.length) * 100).toFixed(1);
+                const avgCorrections = ((totalAdded + totalRemoved) / deltas.length).toFixed(1);
+                
+                const message = `📊 Learning Analytics (${deltas.length} imports)\\n\\n` +
+                    `✨ Perfect auto-detections: ${perfectImports} (${accuracy}%)\\n` +
+                    `📈 Average corrections per import: ${avgCorrections}\\n\\n` +
+                    `Total changes made:\\n` +
+                    `  • Section breaks added: ${totalAdded}\\n` +
+                    `  • Section breaks removed: ${totalRemoved}\\n` +
+                    `  • Lines deleted: ${totalDeleted}\\n` +
+                    `  • Headings marked: ${totalHeadings}\\n\\n` +
+                    `💡 This data can be used to improve auto-detection accuracy.\\n` +
+                    `Click OK to see raw data in console.`;
+                
+                if (confirm(message)) {
+                    console.log('📊 Universalis Import Delta Analytics:', deltas);
+                    console.table(deltas.map((d, i) => ({
+                        Import: i + 1,
+                        Date: new Date(d.timestamp).toLocaleString(),
+                        'Breaks Added': d.changes.breaksAdded.length,
+                        'Breaks Removed': d.changes.breaksRemoved.length,
+                        'Lines Deleted': d.changes.linesDeleted.length,
+                        'Headings': d.changes.headingsAdded.length
+                    })));
+                }
             }
 
             async function loadDocument(id) {
@@ -2830,6 +4063,15 @@
             window.appMoveSectionUp = moveSectionUp;
             window.appMoveSectionDown = moveSectionDown;
             window.appToggleSectionVisibility = toggleSectionVisibility;
+            
+            // Expose Universalis import functions globally for inline onclick handlers
+            window.toggleHeading = toggleHeading;
+            window.deleteLine = deleteLine;
+            window.removeSectionBreak = removeSectionBreak;
+            window.addSectionBreak = addSectionBreak;
+            window.updateLineContent = updateLineContent;
+            window.undo = undo;
+            window.redo = redo;
 
             return { 
                 init, 
