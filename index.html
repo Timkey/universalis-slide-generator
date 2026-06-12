@@ -634,6 +634,7 @@
                             sectionId: section.id,
                             sectionTitle: section.title,
                             sectionIndex: sectionIndex,
+                            sectionVisible: section.visible !== undefined ? section.visible : true,
                             
                             // Title
                             title: {
@@ -1080,7 +1081,8 @@
                     tags: sectionData.tags || [],
                     order: sections.length,
                     heading: sectionData.heading || sectionData.title || 'Untitled Section',
-                    content: sectionData.content || []
+                    content: sectionData.content || [],
+                    visible: sectionData.visible !== undefined ? sectionData.visible : true
                 };
                 sections.push(section);
                 emit('sectionAdded', section);
@@ -1140,7 +1142,8 @@
                     tags: section.tags || [],
                     order: section.order !== undefined ? section.order : idx,
                     heading: section.heading || section.title || 'Untitled Section',
-                    content: section.content || []
+                    content: section.content || [],
+                    visible: section.visible !== undefined ? section.visible : true
                 }));
                 if (sections.length > 0 && !currentSectionId) {
                     currentSectionId = sections[0].id;
@@ -1168,10 +1171,19 @@
                 emit('sectionUpdated', sortedSections[targetIndex]);
             }
 
+            function toggleSectionVisibility(id) {
+                const section = getSection(id);
+                if (!section) throw new Error('Section not found');
+                section.visible = !section.visible;
+                emit('sectionUpdated', section);
+                return section;
+            }
+
             return {
                 on, addSection, updateSection, deleteSection, getSection,
                 getCurrentSection, selectSection, getAllSections,
                 updateSectionContent, loadSections, moveSection,
+                toggleSectionVisibility,
                 get currentSectionId() { return currentSectionId; }
             };
         })();
@@ -1726,7 +1738,7 @@
                 }
 
                 sectionList.innerHTML = sections.map((section, index) => `
-                    <div class="section-item ${section.id === SectionManager.currentSectionId ? 'active' : ''}" 
+                    <div class="section-item ${section.id === SectionManager.currentSectionId ? 'active' : ''} ${!section.visible ? 'section-hidden' : ''}" 
                          data-section-id="${section.id}">
                         <div class="section-item-header">
                             <div class="section-reorder-controls">
@@ -1745,6 +1757,13 @@
                             </div>
                             <span class="section-item-title">${escapeHtml(section.title)}</span>
                             <div class="section-item-actions">
+                                <button onclick="window.appToggleSectionVisibility('${section.id}')" 
+                                        title="${section.visible ? 'Hide section' : 'Show section'}"
+                                        class="visibility-btn">
+                                    ${section.visible ? 
+                                        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' : 
+                                        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'}
+                                </button>
                                 <button onclick="window.appDeleteSection('${section.id}')" title="Delete">×</button>
                             </div>
                         </div>
@@ -2511,6 +2530,11 @@
                     allSlides.forEach((slideData, index) => {
                         const slide = pptx.addSlide();
                         
+                        // Hide slide if section is hidden
+                        if (!slideData.sectionVisible) {
+                            slide.hidden = true;
+                        }
+                        
                         // Set slide background
                         slide.background = { color: template.background.replace('#', '') };
                         
@@ -2634,13 +2658,15 @@
             function renderSlidePreview(slide) {
                 const continuationInfo = slide.continuationMarker;
                 const showMarkers = continuationInfo.isMultipart;
+                const isHidden = !slide.sectionVisible;
                 
                 return `
-                    <div class="slide-preview-item" data-slide-number="${slide.slideNumber}">
+                    <div class="slide-preview-item ${isHidden ? 'slide-hidden' : ''}" data-slide-number="${slide.slideNumber}">
                         <div class="slide-preview-header">
                             <div>
                                 <span class="slide-number">Slide ${slide.slideNumber}</span>
                                 ${showMarkers ? `<span class="continuation-badge">${continuationInfo.partNumber}/${continuationInfo.totalParts}</span>` : ''}
+                                ${isHidden ? '<span class="hidden-badge" title="This slide is from a hidden section">🔒 Hidden</span>' : ''}
                             </div>
                             <span class="slide-section-badge">${escapeHtml(slide.sectionTitle)}</span>
                         </div>
@@ -2792,10 +2818,18 @@
                 saveDocument();
             }
 
+            function toggleSectionVisibility(sectionId) {
+                SectionManager.toggleSectionVisibility(sectionId);
+                renderSections();
+                updateSlidePreview();
+                saveDocument();
+            }
+
             // Expose functions globally
             window.appDeleteSection = deleteSection;
             window.appMoveSectionUp = moveSectionUp;
             window.appMoveSectionDown = moveSectionDown;
+            window.appToggleSectionVisibility = toggleSectionVisibility;
 
             return { 
                 init, 
